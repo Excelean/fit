@@ -69,6 +69,7 @@ ol{margin:10px 0 0;padding-left:20px}ol li{margin:5px 0}
 .lnk{border:0;background:none;padding:10px 0;color:var(--yel);text-decoration:underline;text-underline-offset:3px;text-align:left;min-height:44px}.err{color:var(--red);min-height:24px}
 .cnt{background:var(--yel);color:#161616;border-radius:9px;padding:0 6px;font-size:13px;margin-left:5px}
 #ctl{flex:none}@media(max-width:819px){#top b{font-size:21px}#toast{bottom:calc(142px + env(safe-area-inset-bottom,0px))}}
+#lab .pl{background:#2b2b30;color:#d6d6dc;font-weight:600}.two[hidden]{display:none}@media(max-width:380px){#ctl button{font-size:14px;padding:0 5px}}
 .wtop{position:sticky;top:0;z-index:2;background:var(--bg);margin:-16px -16px 0;padding:12px 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;align-items:center}.wtop h1{font-size:26px}
 main:has(.wtop){scroll-padding-top:160px}@media(max-height:520px){.wtop{position:static}}
 .body{display:block;width:100%;max-height:340px}.wtop .body{height:122px}.body [data-a]{cursor:pointer}.lit{pointer-events:none}.lit.new{animation:lit .6s ease-out}@keyframes lit{from{opacity:0}}
@@ -98,6 +99,8 @@ const firebaseConfig={
 };
 const GID='excelean';
 // Equipment catalogue. load: stack | plates | bar | db | body | cardio. Weights in kg.
+// plates on the Impulse stacks, kg as printed (15 to 200 lb), read in full on the area 32 machine
+const IMPULSE=[7,9,14,18,23,30,36,43,50,57,64,70,77,84,91];
 const K = {
  rack:{n:'Power rack',m:['quads','glutes','chest'],w:1.9,d:1.9,load:'bar',bar:20,max:250,step:2.5,how:['Set the safety pins just below the lowest point of your lift.','Load both sides evenly and lock the collars.','Walk the bar out one or two steps, never backwards to re-rack.']},
  bench:{n:'Flat bench press',m:['chest','triceps'],w:1.8,d:1.7,load:'bar',bar:20,max:200,step:2.5,how:['Lie with your eyes under the bar and feet flat.','Lower to mid-chest with elbows slightly tucked.','Press up and slightly back. Ask for a spotter on heavy sets.']},
@@ -105,7 +108,7 @@ const K = {
  legpress:{n:'Leg press',m:['quads','glutes'],w:1.6,d:2.3,load:'plates',bar:0,max:400,step:5,how:['Keep your hips and lower back flat on the pad.','Release the handles and lower until knees reach about 90 degrees.','Push through the whole foot. Stop just short of locking out.']},
  hack:{n:'Hack squat',m:['quads','glutes'],w:1.5,d:2.1,load:'plates',bar:0,max:300,step:5,how:['Shoulders under the pads, back flat.','Release the lever and lower under control.','Drive up, then re-engage the lever before stepping off.']},
  calf:{n:'Calf raise machine',m:['calves'],w:1,d:1.4,load:'stack',min:10,max:140,step:5,how:['Balls of your feet on the edge of the platform.','Drop the heels until you feel a stretch.','Rise as high as you can and pause for a second.']},
- hip:{n:'Hip thrust machine',m:['glutes','hamstrings'],w:1.5,d:1.8,load:'plates',bar:0,max:250,step:5,how:['Upper back on the pad, belt across the hips.','Feet flat so shins are upright at the top.','Drive the hips up and squeeze for a second.']},
+ hip:{n:'Hip thrust machine',m:['glutes','hamstrings'],w:1.5,d:1.8,load:'plates',bar:0,max:250,step:5,how:['Upper back on the pad, roller across the hips.','Feet flat so shins are upright at the top.','Drive the hips up and squeeze for a second.']},
  legext:{n:'Leg extension',m:['quads'],w:1.1,d:1.5,load:'stack',min:5,max:120,step:5,how:['Line your knees up with the pivot.','Rest the pad just above the ankles.','Straighten smoothly and lower slowly.']},
  legcurl:{n:'Seated leg curl',m:['hamstrings'],w:1.1,d:1.6,load:'stack',min:5,max:110,step:5,how:['Line your knees up with the pivot.','Lock the thigh pad down firmly.','Curl under the seat, then return slowly.']},
  backext:{n:'Back extension bench',m:['hamstrings','glutes','back'],w:.9,d:1.4,load:'body',max:40,step:2.5,how:['Set the pad just below your hip bones.','Hinge down with a flat back.','Rise until your body is straight, not beyond.']},
@@ -115,12 +118,56 @@ const K = {
  chest:{n:'Chest press machine',m:['chest','triceps'],w:1.3,d:1.5,load:'stack',min:5,max:130,step:5,how:['Set the seat so the handles sit at mid-chest.','Press without shrugging.','Return until you feel a light stretch.']},
  shoulder:{n:'Shoulder press machine',m:['shoulders','triceps'],w:1.3,d:1.5,load:'stack',min:5,max:100,step:5,how:['Set the seat so the handles start at ear height.','Press up with your back on the pad.','Lower until elbows pass 90 degrees.']},
  pec:{n:'Pec fly / rear delt',m:['chest','shoulders'],w:1.4,d:1.3,load:'stack',min:5,max:110,step:5,how:['Set handles in line with your chest.','Hug the arms together with soft elbows.','Face the pad to train the back of the shoulders.']},
- db:{n:'Dumbbell rack',m:['chest','back','shoulders','biceps','triceps','quads','glutes'],w:3.2,d:.8,load:'db',min:2,max:40,step:2,how:['Take a pair and step back from the rack.','Rest them on your thighs before lying down.','Put them back in the right slots.']},
+ db:{n:'Dumbbell rack',m:['chest','back','shoulders','biceps','triceps','quads','glutes'],w:3.2,d:.8,load:'db',min:2.5,max:50,step:2.5,how:['Take a pair and step back from the rack.','Rest them on your thighs before lying down.','Put them back in the right slots.']},
  adj:{n:'Adjustable bench',m:['chest','shoulders'],w:.7,d:1.5,load:'body',max:0,step:2,how:['Lock the back pad pin before you sit.','30 degrees suits incline presses.','Pair it with dumbbells.']},
  kb:{n:'Kettlebells',m:['glutes','hamstrings','core'],w:1.5,d:.6,load:'db',min:4,max:32,step:4,how:['Keep the bell close to your body.','Hinge at the hips for swings, do not squat.','Park it in front of you, not to the side.']},
- pull:{n:'Assisted pull-up / dip',m:['back','biceps','triceps'],w:1.3,d:1.5,load:'body',max:40,step:2.5,how:['More assistance on the stack makes it easier.','Step onto the platform one foot at a time.','Hold on until the platform has stopped moving.']},
+ pull:{n:'Assisted pull-up / dip',m:['back','biceps','triceps','chest'],w:1.3,d:1.6,load:'assist',min:0,max:80,step:5,how:['The stack helps you up, so more weight makes it easier.','Step onto the platform one foot at a time.','Hold on until the platform has stopped moving.']},
  ab:{n:'Ab crunch machine',m:['core'],w:1.1,d:1.3,load:'stack',min:5,max:90,step:5,how:['Set the seat so the pads meet your upper chest.','Curl the ribs towards the hips.','Return slowly without resting the stack.']},
  mat:{n:'Mat area',m:['core','glutes'],w:4,d:3,load:'body',max:0,step:2.5,how:['Use it for floor work and stretching.','Keep heavy weights off the mats.','Wipe the mat when you finish.']},
+ latrow:{n:'Lat pulldown / seated row',m:['back','biceps'],w:1.2,d:2.2,load:'stack',min:5,max:120,step:5,how:['Pulldown: lock the thigh pads, then pull the bar to your upper chest.','Row: use the low cable, sit tall and pull towards your lower ribs.','Change the handle with the weight resting on the stack.']},
+ bitri:{n:'Biceps / triceps machine',m:['biceps','triceps'],w:1.1,d:1.6,load:'stack',min:5,max:80,step:5,how:['Set the seat so your upper arms rest flat on the pad.','Curl up for biceps, or press down for triceps.','Keep your elbows on the pad and lower slowly.']},
+ multi:{n:'Multi press machine',m:['chest','shoulders','triceps'],w:1.2,d:1.6,load:'stack',min:5,max:120,step:5,how:['Set the back pad and arms for flat, incline or shoulder press.','Check the pins are locked before you sit down.','Press without shrugging and return slowly.']},
+ legec:{n:'Leg extension / curl',m:['quads','hamstrings'],w:1.1,d:1.6,load:'stack',min:5,max:110,step:5,how:['Line your knees up with the pivot.','Extension: shins behind the lower roller, then straighten your legs.','Curl: legs on top of the roller, then pull down and back.']},
+ slp:{n:'Leg press machine',m:['quads','glutes'],w:1.1,d:1.6,load:'stack',min:10,max:180,step:5,how:['Set the seat so your knees start at about 90 degrees.','Keep your lower back against the pad.','Push through the whole foot. Stop just short of locking out.']},
+ pfly:{n:'Incline chest fly (plate-loaded)',m:['chest','shoulders'],w:1.4,d:1.9,load:'plates',bar:0,max:120,step:5,how:['Load the same plates on both sides.','Set the seat so the handles line up with your upper chest.','Keep a soft bend in your elbows, bring the handles together, then open slowly.']},
+ pshl:{n:'Seated shoulder press (plate-loaded)',m:['shoulders','triceps'],w:1.4,d:1.7,load:'plates',bar:0,max:160,step:5,how:['Load the same plates on both sides.','Set the seat so the handles start at about ear height.','Keep your back on the pad and press without shrugging.']},
+ iso:{n:'ISO-lateral multi press (plate-loaded)',m:['chest','shoulders','triceps'],w:1.45,d:1.9,load:'plates',bar:0,max:240,step:5,how:['Each arm moves on its own, so load both sides the same.','Lock the bench in place before you lie back.','Press both arms evenly and lower slowly.']},
+ lsp:{n:'Lying shoulder press (plate-loaded)',m:['shoulders','triceps'],w:1.4,d:1.9,load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Lie back with your head and hips on the pads.','Press the handles away, then return under control.']},
+ pdec:{n:'Decline chest press (plate-loaded)',m:['chest','triceps'],w:1.6,d:1.7,load:'plates',bar:0,max:240,step:5,how:['Load the same plates on both sides.','Set the seat so the handles start at your lower chest.','Press forward and down, then return slowly.']},
+ pinc:{n:'Incline chest press (plate-loaded)',m:['chest','shoulders','triceps'],w:1.6,d:1.7,load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Set the seat so the handles start at your upper chest.','Press up and forward without shrugging, then return slowly.']},
+ pchest:{n:'Chest press (plate-loaded)',m:['chest','triceps'],w:1.6,d:1.7,load:'plates',bar:0,max:240,step:5,how:['Load the same plates on both sides.','Set the seat so the handles start at mid-chest.','Press without shrugging and return until you feel a light stretch.']},
+ tbar:{n:'Adjustable T-bar row',m:['back','biceps'],w:1.3,d:1.9,load:'plates',bar:0,max:150,step:2.5,how:['Set the chest pad so you can just reach the handles.','Keep your chest on the pad and your feet flat on the plate.','Pull your elbows back, then lower until your arms are long.']},
+ prow:{n:'Row (plate-loaded)',m:['back','biceps'],w:1.6,d:1.8,load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Set the seat so the chest pad sits at mid-chest.','Pull your elbows straight back without leaning away from the pad.']},
+ lrow:{n:'Low row (plate-loaded)',m:['back','biceps'],w:1.6,d:1.8,load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Sit with your chest on the pad and reach for the handles.','Pull down and back towards your hips, then return slowly.']},
+ hrow:{n:'High row (plate-loaded)',w:1.5,d:1.8,m:['back','biceps'],load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Lock your thighs under the rollers and reach up for the handles.','Pull down and back towards your upper chest, then return slowly.']},
+ lsup:{n:'Lat pulldown and long row superset (plate-loaded)',w:1.5,d:2.1,m:['back','biceps'],load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides. Each exercise has its own loading pegs.','Pulldown: sit tall and pull the high handles to your upper chest.','Long row: feet on the plates, soft knees, and pull towards your lower ribs.']},
+ ppd:{n:'Pulldown (plate-loaded)',w:1.4,d:1.7,m:['back','biceps'],load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Lock your thighs under the rollers.','Pull your elbows down to your sides, then let your arms go long.']},
+ xpd:{n:'X pulldown (plate-loaded)',m:['back','biceps'],w:1.4,d:1.7,load:'plates',bar:0,max:200,step:5,how:['Load the same plates on both sides.','Set the seat so your thighs lock under the rollers.','Pull the handles down and out towards your sides, then let your arms go long.']},
+ vrow:{n:'Seated row',m:['back','biceps'],w:1.1,d:1.7,load:'stack',min:5,max:120,step:5,how:['Set the seat so the handles sit level with your lower chest.','Keep your chest on the pad.','Pull your elbows back, then reach forward slowly.']},
+ dual:{n:'Cable machine',m:['chest','back','shoulders','biceps','triceps','core'],w:2,d:1.1,load:'stack',min:2.5,max:90,step:2.5,how:['Slide each pulley to the height you need and check the pin.','Clip on a handle, rope or bar, then step away to take up the slack.','Keep the weight off the stack between reps.']},
+ shtr:{n:'Multi shoulder trainer',m:['shoulders'],w:1.2,d:1.2,load:'stack',min:5,max:80,step:5,how:['Slide the arms up or down until the red dials sit level with your shoulders.','Set both dials to the same number, then stand tall against the pad.','Lift your arms out to shoulder height and lower slowly.']},
+ super:{n:'Super squat',m:['quads','glutes'],w:1.5,d:1.9,load:'plates',bar:0,max:300,step:5,how:['Load both sides the same and stand with your shoulders under the pads.','Release the safety, then lower under control.','Drive up through the whole foot and set the safety before stepping out.']},
+ plat:{n:'Deadlift platform',m:['hamstrings','glutes','back'],w:2.4,d:1.4,load:'bar',bar:20,max:300,step:2.5,how:['Use the barbell on the platform or the trap bar by the window.','Load both sides the same and lock the collars.','Lower the weight under control and put the plates away.']},
+ ile:{n:'ISO leg extension (plate-loaded)',m:['quads'],w:1.5,d:1.5,load:'plates',bar:0,max:160,step:2.5,how:['Each leg moves on its own, so load both sides the same.','Line your knees up with the pivots, rollers just above your ankles.','Straighten smoothly and lower slowly.']},
+ pbc:{n:'Biceps curl (plate-loaded)',m:['biceps'],w:1.3,d:1.5,load:'plates',bar:0,max:100,step:2.5,how:['Set the seat so your upper arms rest flat on the pad.','Curl up without lifting your elbows.','Lower slowly until your arms are almost straight.']},
+ mlat:{n:'Multi-station: lat pulldown',m:['back','biceps'],w:1.1,d:1.9,load:'stack',min:7,max:91,step:5,stack:IMPULSE,how:['Set the knee rollers snug over your thighs.','Pull the bar to your upper chest.','Let it rise under control until your arms are long.']},
+ mpul:{n:'Multi-station: cable pulley',m:['shoulders','biceps','triceps','back','core'],w:1,d:.7,load:'stack',min:7,max:91,step:5,stack:IMPULSE,how:['Slide the pulley to the height you need and check the pin.','Clip on a handle, rope or bar.','Keep the weight off the stack between reps.']},
+ mrow:{n:'Multi-station: seated row',m:['back','biceps'],w:.9,d:1.6,load:'stack',min:7,max:91,step:5,stack:IMPULSE,how:['Feet on the plate, knees slightly bent.','Sit tall and pull towards your lower ribs.','Let your arms reach long without rounding your back.']},
+ mab:{n:'Multi-station: abs, triceps and back cable',m:['core','triceps','back'],w:1,d:.9,load:'stack',min:7,max:91,step:5,stack:IMPULSE,how:['Abs: back against the pad, hold the handles by your head and curl your ribs towards your hips.','Triceps: elbows by your sides, push the handle down until your arms are straight.','Back: set a bench under the cable and pull the handle to your upper chest.']},
+ pov:{n:'Pullover (plate-loaded)',m:['back','chest'],w:1.4,d:1.6,load:'plates',bar:0,max:160,step:5,how:['Set the seat so your shoulders line up with the pivots.','Use the foot bar to bring the arms forward, then put your elbows on the pads.','Push down with your elbows until the bar reaches your hips and return slowly.']},
+ xover:{n:'Cable crossover',m:['chest','shoulders','back','biceps','triceps','core'],w:4.6,d:1.1,load:'stack',min:2.5,max:90,step:2.5,how:['Set both pulleys to the same height and check the pins.','Take a handle in each hand and step forward to take up the slack.','Keep a slight bend in your elbows and return slowly.']},
+ decb:{n:'Decline barbell bench',m:['chest','triceps'],w:1.8,d:2,load:'bar',bar:20,max:200,step:2.5,how:['Hook your legs in before you lie back.','Lower the bar to your lower chest.','Press straight up. Ask for a spotter on heavy sets.']},
+ incb:{n:'Incline barbell bench',m:['chest','shoulders','triceps'],w:1.8,d:1.9,load:'bar',bar:20,max:200,step:2.5,how:['Set the seat so the bar lines up with your upper chest.','Lower the bar to just below your collarbone.','Press up over your shoulders. Ask for a spotter on heavy sets.']},
+ fbar:{n:'Fixed barbell rack',m:['biceps','shoulders','triceps'],w:1.4,d:.8,load:'stack',min:10,max:55,step:5,how:['The number on the end is the full weight of the bar.','Lift it off with both hands and step back from the rack.','Put each bar back in its own place.']},
+ fez:{n:'Fixed EZ bar rack',m:['biceps','triceps'],w:1.4,d:.8,load:'stack',min:10,max:55,step:5,how:['The number on the end is the full weight of the bar.','Hold the angled grips, which are easier on your wrists.','Put each bar back in its own place.']},
+ prea:{n:'Preacher curl bench',m:['biceps'],w:1.3,d:1.4,load:'bar',bar:10,max:80,step:2.5,how:['Set the seat so your armpits rest on the top of the pad.','Curl up without lifting your elbows.','Lower slowly and stop just before your arms are straight.']},
+ latr:{n:'Lateral raise machine',m:['shoulders'],w:1.7,d:1.3,load:'stack',min:7,max:91,step:5,stack:IMPULSE,how:['Set the seat so your shoulders line up with the round pivots.','Chest on the pad, arms against the rollers.','Lift with your elbows to shoulder height and lower slowly.']},
+ cdual:{n:'Compact cable machine',m:['chest','back','shoulders','biceps','triceps','core'],w:1.5,d:1,load:'stack',min:2.5,max:90,step:2.5,how:['Slide each pulley to the height you need and check the pin.','Clip on a handle, rope or bar, then step away to take up the slack.','Keep the weight off the stack between reps.']},
+ // as:'db' means it does every dumbbell exercise
+ dbs:{n:'Small dumbbell rack',as:'db',m:['chest','back','shoulders','biceps','triceps','quads','glutes'],w:2.2,d:.7,load:'db',min:2.5,max:25,step:2.5,how:['Take a pair and step back from the rack.','Rest them on your thighs before lying down.','Put them back in the right slots.']},
+ pecf:{n:'Pec fly machine',m:['chest'],w:1.5,d:1.5,load:'stack',min:5,max:100,step:5,how:['Set the seat so the handles are level with your chest.','Back flat on the pad, elbows slightly bent.','Bring your arms together slowly and open until you feel a light stretch.']},
+ vlp:{n:'Vertical leg press',m:['quads','glutes','hamstrings'],w:1.5,d:1.3,load:'plates',bar:0,max:250,step:5,how:['Lie on the pad with your hips under the platform.','Release the safety, then lower until your knees come close to your chest.','Press straight up and set the safety before you move out.']},
+ vsq:{n:'V squat',m:['quads','glutes'],w:1.3,d:2,load:'plates',bar:0,max:300,step:5,how:['Load both sides the same, back on the pad, shoulders under the pads.','Release the safety, then lower under control.','Drive up through the whole foot and set the safety before stepping out.']},
  tread:{n:'Treadmill',m:['cardio'],w:.9,d:2,load:'cardio',how:['Clip on the safety key.','Start slow and build up speed.','Slow to a stop before stepping off.']},
  bike:{n:'Exercise bike',m:['cardio','quads'],w:.7,d:1.3,load:'cardio',how:['Saddle at hip height when standing beside it.','Knee stays slightly bent at the bottom.','Raise the resistance, not just the speed.']},
  rower:{n:'Rowing machine',m:['cardio','back'],w:.7,d:2.4,load:'cardio',how:['Strap in across the widest part of the foot.','Push legs, then lean, then pull.','Return in the reverse order.']},
@@ -132,14 +179,14 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 // Exercises: id,name,kinds needed (all of the outer list; inner '|' = any), primary, secondary, slot, start ratio of bodyweight, avoid tags, min level
 const E = [
  ['bsq','Back squat','rack','quads','glutes','squat',.5,'knees back',1],
- ['lp','Leg press','legpress','quads','glutes','squat',.9,'knees',0],
+ ['lp','Leg press','slp','quads','glutes','squat',.9,'knees',0],
  ['hs','Hack squat','hack','quads','glutes','squat',.5,'knees',0],
  ['ssq','Smith squat','smith','quads','glutes','squat',.4,'knees',0],
  ['gsq','Goblet squat','kb|db','quads','glutes core','squat',.18,'knees',0],
  ['bwsq','Bodyweight squat','','quads','glutes','squat',0,'knees',0],
- ['dl','Deadlift','rack','hamstrings','glutes back','hinge',.65,'back',1],
+ ['dl','Deadlift','plat|rack','hamstrings','glutes back','hinge',.65,'back',1],
  ['rdl','Dumbbell Romanian deadlift','db','hamstrings','glutes','hinge',.16,'back',0],
- ['brdl','Barbell Romanian deadlift','rack','hamstrings','glutes','hinge',.45,'back',1],
+ ['brdl','Barbell Romanian deadlift','plat|rack','hamstrings','glutes','hinge',.45,'back',1],
  ['be','Back extension','backext','hamstrings','glutes back','hinge',0,'back',0],
  ['kbs','Kettlebell swing','kb','glutes','hamstrings core','hinge',.18,'back',0],
  ['gb','Glute bridge','','glutes','hamstrings','hinge',0,'',0],
@@ -148,40 +195,79 @@ const E = [
  ['bss','Dumbbell split squat','db','glutes','quads','glute',.1,'knees',0],
  ['lun','Walking lunge','','glutes','quads','glute',0,'knees',0],
  ['bp','Barbell bench press','bench|rack','chest','triceps shoulders','hpush',.4,'shoulders',1],
- ['cp','Machine chest press','chest','chest','triceps shoulders','hpush',.35,'',0],
+ ['cp','Machine chest press','chest|multi','chest','triceps shoulders','hpush',.35,'',0],
  ['dbp','Dumbbell bench press','db+adj','chest','triceps shoulders','hpush',.14,'shoulders',0],
  ['idp','Incline dumbbell press','db+adj','chest','shoulders triceps','hpush',.12,'shoulders',0],
  ['sbp','Smith bench press','smith+adj','chest','triceps','hpush',.35,'shoulders',0],
  ['pu','Push-up','','chest','triceps core','hpush',0,'',0],
  ['pf','Pec fly','pec','chest','','fly',.25,'shoulders',0],
- ['cf','Cable fly','cable','chest','','fly',.08,'shoulders',0],
- ['sp','Machine shoulder press','shoulder','shoulders','triceps','vpush',.22,'shoulders',0],
+ ['cf','Cable fly','cable|dual|xover|cdual','chest','','fly',.08,'shoulders',0],
+ ['sp','Machine shoulder press','shoulder|multi','shoulders','triceps','vpush',.22,'shoulders',0],
  ['dsp','Seated dumbbell press','db+adj','shoulders','triceps','vpush',.1,'shoulders',0],
  ['ohp','Barbell overhead press','rack','shoulders','triceps','vpush',.27,'shoulders back',1],
  ['lr','Dumbbell lateral raise','db','shoulders','','delt',.05,'',0],
- ['clr','Cable lateral raise','cable','shoulders','','delt',.04,'',0],
+ ['clr','Cable lateral raise','cable|dual|xover|cdual|mpul','shoulders','','delt',.04,'',0],
  ['rd','Rear delt fly','pec','shoulders','back','rear',.2,'',0],
- ['fp','Face pull','cable','shoulders','back','rear',.15,'',0],
- ['lpd','Lat pulldown','lat','back','biceps','vpull',.45,'',0],
+ ['fp','Face pull','cable|dual|xover|cdual|mpul','shoulders','back','rear',.15,'',0],
+ ['lpd','Lat pulldown','lat|latrow','back','biceps','vpull',.45,'',0],
  ['apu','Assisted pull-up','pull','back','biceps','vpull',0,'shoulders',0],
- ['clp','Cable pulldown','cable','back','biceps','vpull',.3,'',0],
- ['sr','Seated row','row','back','biceps','hpull',.4,'',0],
+ ['clp','Cable pulldown','cable|dual|xover|cdual|mpul|mab','back','biceps','vpull',.3,'',0],
+ ['sr','Seated cable row','row|latrow','back','biceps','hpull',.4,'',0],
  ['dr','One-arm dumbbell row','db','back','biceps','hpull',.18,'',0],
- ['bbr','Barbell row','rack','back','biceps','hpull',.4,'back',1],
- ['cr','Cable row','cable','back','biceps','hpull',.3,'',0],
- ['le','Leg extension','legext','quads','','quad',.3,'knees',0],
- ['lc','Seated leg curl','legcurl','hamstrings','','ham',.3,'',0],
+ ['bbr','Barbell row','plat|rack','back','biceps','hpull',.4,'back',1],
+ ['cr','Cable row','cable|dual|xover|cdual|mpul','back','biceps','hpull',.3,'',0],
+ ['le','Leg extension','legext|legec','quads','','quad',.3,'knees',0],
+ ['lc','Seated leg curl','legcurl|legec','hamstrings','','ham',.3,'',0],
  ['cal','Machine calf raise','calf','calves','','calf',.6,'',0],
- ['lpc','Leg press calf raise','legpress','calves','','calf',.7,'',0],
+ ['lpc','Leg press calf raise','legpress|slp','calves','','calf',.7,'',0],
  ['dca','Dumbbell calf raise','db','calves','','calf',.14,'',0],
  ['bc','Dumbbell curl','db','biceps','','bi',.08,'',0],
- ['cc','Cable curl','cable','biceps','','bi',.2,'',0],
- ['tp','Cable triceps pushdown','cable','triceps','','tri',.2,'',0],
+ ['cc','Cable curl','cable|dual|xover|cdual|mpul','biceps','','bi',.2,'',0],
+ ['tp','Cable triceps pushdown','cable|dual|xover|cdual|mpul|mab','triceps','','tri',.2,'',0],
  ['ote','Overhead dumbbell extension','db','triceps','','tri',.12,'shoulders',0],
  ['dip','Assisted dip','pull','triceps','chest','tri',0,'shoulders',0],
  ['abc','Ab crunch machine','ab','core','','core',.3,'back',0],
- ['cch','Cable crunch','cable','core','','core',.3,'back',0],
+ ['cch','Cable crunch','cable|dual|xover|cdual|mpul|mab','core','','core',.3,'back',0],
  ['cru','Floor crunch','','core','','core',0,'back',0],
+ ['icp','Machine incline press','multi','chest','shoulders triceps','hpush',.28,'shoulders',0],
+ ['mbc','Machine biceps curl','bitri','biceps','','bi',.15,'',0],
+ ['mte','Machine triceps extension','bitri','triceps','','tri',.15,'',0],
+ ['pif','Plate-loaded incline fly','pfly','chest','shoulders','fly',.15,'shoulders',0],
+ ['icl','ISO-lateral chest press','iso','chest','shoulders triceps','hpush',.35,'',0],
+ ['psp','Plate-loaded shoulder press','pshl','shoulders','triceps','vpush',.22,'shoulders',0],
+ ['lyp','Lying shoulder press','lsp','shoulders','triceps','vpush',.25,'shoulders',0],
+ ['pcp','Plate-loaded chest press','pchest','chest','triceps shoulders','hpush',.35,'',0],
+ ['pip','Plate-loaded incline press','pinc','chest','shoulders triceps','hpush',.3,'shoulders',0],
+ ['pdp','Plate-loaded decline press','pdec','chest','triceps','hpush',.38,'',0],
+ ['tbr','T-bar row','tbar','back','biceps','hpull',.3,'',0],
+ ['prw','Plate-loaded row','prow','back','biceps','hpull',.35,'',0],
+ ['plr','Plate-loaded low row','lrow','back','biceps','hpull',.35,'',0],
+ ['phr','Plate-loaded high row','hrow','back','biceps','vpull',.35,'',0],
+ ['ppl','Plate-loaded pulldown','ppd','back','biceps','vpull',.4,'',0],
+ ['psd','Superset lat pulldown','lsup','back','biceps','vpull',.35,'',0],
+ ['psr','Superset long row','lsup','back','biceps','hpull',.35,'',0],
+ ['xpl','X pulldown','xpd','back','biceps','vpull',.35,'',0],
+ ['msr','Machine seated row','vrow','back','biceps','hpull',.4,'',0],
+ ['mlr','Machine lateral raise','shtr','shoulders','','delt',.1,'',0],
+ ['ssu','Super squat','super','quads','glutes','squat',.5,'knees',0],
+ ['tbd','Trap bar deadlift','plat','quads','glutes hamstrings back','hinge',.65,'back',1],
+ ['pup','Pull-up','rack|dual|xover','back','biceps','vpull',0,'shoulders',1],
+ ['ile','ISO leg extension','ile','quads','','quad',.3,'knees',0],
+ ['pbc','Plate-loaded biceps curl','pbc','biceps','','bi',.15,'',0],
+ ['mlp','Multi-station lat pulldown','mlat','back','biceps','vpull',.45,'',0],
+ ['mrw','Multi-station seated row','mrow','back','biceps','hpull',.4,'',0],
+ ['plo','Plate-loaded pullover','pov','back','chest','vpull',.3,'shoulders',0],
+ ['dbb','Decline barbell bench press','decb','chest','triceps','hpush',.4,'shoulders',1],
+ ['ibb','Incline barbell bench press','incb','chest','shoulders triceps','hpush',.33,'shoulders',1],
+ ['bbc','Barbell curl','fbar','biceps','','bi',.2,'',0],
+ ['ezc','EZ bar curl','fez','biceps','','bi',.2,'',0],
+ ['skc','Lying EZ bar triceps extension','fez+adj','triceps','','tri',.18,'',1],
+ ['prc','Preacher curl','prea','biceps','','bi',.18,'',0],
+ ['ilr','Seated machine lateral raise','latr','shoulders','','delt',.1,'',0],
+ ['mpf','Pec fly machine','pecf','chest','','fly',.2,'shoulders',0],
+ ['lp45','45° leg press','legpress','quads','glutes','squat',.9,'knees',0],
+ ['vlp','Vertical leg press','vlp','quads','glutes hamstrings','squat',.5,'knees back',0],
+ ['vsq','V squat','vsq','quads','glutes','squat',.5,'knees',0],
  ['db','Dead bug','','core','','core',0,'',0]
 ].map(([id,n,k,m,s,slot,f,av,lv])=>({id,n,k,m,s:s?s.split(' '):[],slot,f,av:av?av.split(' '):[],lv}));
 const DAYS={
@@ -195,33 +281,122 @@ const PRE={
  small:{n:'Small or hotel gym',s:'One floor, # pieces',fl:[[10,8]],m:'tread0,-4,-2.6 tread0,-2.7,-2.6 bike0,-1.3,-2.9 ell0,.1,-2.7 cable0,3,-3.2 lat0,4,-.7 chest0,2,-.7 legext0,4,1.6 legpress0,1.8,2.2 db0,-3,3.4 adj0,-3.8,1.4 adj0,-2.3,1.4'},
  home:{n:'Home setup',s:'One room, # pieces',fl:[[6,5]],m:'rack0,-1.6,-1.3 adj0,1.6,-1.4 db0,-1.2,2 kb0,2,2 bike0,2.5,-.2'},
  empty:{n:'Empty floor',s:'Add each machine yourself',fl:[[12,10]],m:''}};
-// 3D floor map. Shapes are lists of [role, form, sx,sy,sz, x,y,z, rx, rz]; role f frame, p pad, m metal
+// ---------- the real Excelean floor, in metres from the top left corner of the plan (columns every 6 m) ----------
+const PLANS={excelean:(()=>{const W=[],C=[],ST=[],SP=[],WC=[],L=[],R=[];
+ // toilet against row z; s=1 opens downwards from the row, -1 upwards
+ const wc=(z,s)=>{W.push([0,z+1.3*s,3.05,z+1.3*s],[3.05,z+1.3*s,3.05,z+.65*s],[2,z,2,z+.65*s]);WC.push([.45,z+.65*s],[1.45,z+.25*s,1]);R.push([0,Math.min(z,z+1.3*s),3.1,1.3])};
+ wc(0,1);wc(12,-1);wc(12,1);wc(24,-1);
+ for(const z of[6,18]){W.push([3,z-1,3,z+1],[1.1,z-1,3,z-1],[1.1,z+1,3,z+1]);C.push([3,z-1],[3,z+1],[0,z-1],[0,z+1]);SP.push([2.05,z]);R.push([0,z-1,3,2]);
+  W.push([18,z-1.3,18,z+1.3],[18,z-1.3,22.9,z-1.3],[18,z+1.3,22.9,z+1.3],[24,z-1.3,25,z-1.3],[24,z+1.3,25,z+1.3]);C.push([18,z-1.3],[18,z+1.3],[24,z-1.3],[24,z+1.3],[18,z]);ST.push([19.5,z]);R.push([18,z-1.3,7,2.6]);
+  L.push(['Stairs',21,z],['Spiral stairs',1.6,z])}
+ W.push([0,12,6,12]);for(const x of[6,12])for(const z of[0,6,12,18,24])C.push([x,z]);for(const z of[0,12,24])C.push([0,z],[18,z],[25,z]);
+ L.push(['Toilet',1.2,.7],['Toilets',1.2,12],['Toilet',1.2,23.3]);
+ // second turf strip runs wall to wall between the staircases (Mazlee); width judged from a photo
+ // open area, no walls: no machines are placed here automatically
+ return{w:25,d:24,W,C,ST,SP,WC,L,R,Z:[{x:18,z:0,w:7,d:4.7,t:'Lobby and lounge'},{x:6.4,z:0,w:1.5,d:15.6,t:'Turf',turf:true},{x:20.6,z:7.3,w:2.2,d:9.4,t:'Turf',turf:true}]}})()};
+// Mazlee's machines: [area, kind, x, z in metres from the plan's top left corner, quarter turns, label, reason it is out of order]. Add new ones at the end.
+const FLOOR=[
+ ['1','latrow',16.5,1.4,0],['1','pec',14.95,1.1,0,'Pec deck fly / rear delt'],['1','bitri',13.25,1.1,1],['1','multi',11.35,1.1,1],['1','legec',9.7,1.1,1],['1','slp',7.9,1.1,1],
+ ['2','pfly',13.45,6.55,1],['2','pshl',13.45,8.05,1],['2','iso',13.45,9.55,1],['2','lsp',13.45,11.05,1],
+ ['3','pdec',13.5,13.35,1],['3','pinc',13.5,15.15,1],['3','pchest',13.5,16.95,1],
+ ['4','tbar',10.85,7.15,1],['4','prow',10.85,9.15,3],['4','lrow',10.85,11.1,3],
+ ['5','hrow',10.7,13.55,1],['5','lsup',10.7,15.35,3],['5','ppd',10.7,17.1,3],
+ ['6','xpd',11.9,4.9,2],
+ ['7','vrow',16.98,5.25,3],['7','pull',16.98,6.58,3],
+ ['8','smith',19.2,8.3,0],
+ ['36','hip',21.7,8.5,2],
+ ['9','dual',17.45,10.8,3],
+ ['10','shtr',17.3,13.6,3],
+ ['11','smith',19.2,15.8,2],
+ ['13','tread',23.8,9.35,3,'Treadmill 1','Not assembled yet'],['13','tread',23.8,10.3,3,'Treadmill 2'],['13','tread',23.8,11.25,3,'Treadmill 3'],['12','tread',23.8,12.85,3,'Treadmill 4'],['12','tread',23.8,13.8,3,'Treadmill 5'],['12','tread',23.8,14.75,3,'Treadmill 6'],['12','tread',23.8,15.7,3,'Treadmill 7'],
+ ['14','hack',5.3,1.95,3],['15','super',5.4,3.95,3],
+ ['16','vlp',3.87,5.95,1],['17','vsq',5.35,8.3,3],['18','legpress',5.2,10.25,1,'45° leg press'],
+ ['19','rack',2.05,9.72,2],['19','plat',2.15,7.95,2],
+ ['20','ile',5.5,13.2,1],['20','pbc',5.45,14.9,3,'','Belt missing'],
+ ['21','rack',2.1,14.3,0],
+ ['22','mlat',7.2,17.1,1],['22','mpul',6.75,18,0],['22','mrow',5.45,17.1,3],['22','mab',6.7,16.1,2],
+ ['23','pov',4.75,18.5,3],
+ ['24','xover',9.25,18.95,0],
+ ['25','decb',4.95,21.5,0],
+ ['26','rack',2.1,21.68,2],
+ ['27','db',7.7,23.35,2],['27','db',11.1,23.35,2],['27','db',14.5,23.35,2],['27','db',17.9,23.35,2],['27','db',21.3,23.35,2],
+ ['28','bench',13.05,19.25,0],['29','incb',14.95,19.3,0],
+ ['30','fbar',18.3,20.25,1],['31','fez',19.65,20.25,1],['32','latr',21.6,20,0],['33','cdual',24.35,20.2,3],['34','pecf',24.2,21.75,3],['35','dbs',1.8,1.72,0],
+ // no number on the plan: adjustable benches facing the dumbbells, back extension behind the decline bench
+ ['','adj',8.7,21.35,0],['','adj',10.5,21.35,0],['','adj',12.3,21.35,0],['','adj',14.3,21.35,0],['','adj',16.1,21.35,0],['','backext',4.95,23.2,3],['','prea',7,21.2,0]
+];
+PRE.excelean={n:'Excelean floor',s:'Your real floor, 25 m by 24 m, with your own machines',fl:[[25,24]],m:'',plan:'excelean',list:FLOOR};
+// 3D floor map. Shapes are lists of [role, form, sx,sy,sz, x,y,z, rx, rz]; role f frame, p pad, m metal, d dark frame, k black pad, y yellow arm, n red arm
 const box=(r,a,b,c,x,y,z,rx=0,rz=0)=>[r,'b',a,b,c,x,y,z,rx,rz], cyl=(r,rad,h,x,y,z,rx=0,rz=0)=>[r,'c',rad,h,rad,x,y,z,rx,rz], H=Math.PI/2;
 const posts=(w,d,h)=>[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>box('f',.09,h,.09,a*w/2,h/2,b*d/2));
 const barb=(y,z,l=1.9)=>[cyl('m',.03,l,0,y,z,0,H),...[-1,1].map(s=>cyl('p',.22,.1,s*(l/2-.12),y,z,0,H))];
 const stackM=(z)=>[box('f',.5,1.7,.35,0,.85,z),box('m',.36,.9,.4,0,.55,z)];
 const seat=(z=0,b=-.3)=>[box('p',.5,.12,.5,0,.5,z),box('p',.45,.75,.12,0,.95,z+b,-.12),box('f',.12,.46,.5,0,.23,z)];
+const pair=(r,y,z,x=.62)=>[-1,1].flatMap(s=>[cyl(r,.2,.1,s*x,y,z,0,H),cyl('m',.03,.3,s*(x+.08),y,z,0,H)]);
+// plate-loaded chest press: h handle height, t back pad tilt
+const press=(h,t)=>[box('k',.42,.1,.4,0,.46,.25),box('k',.4,.95,.11,0,1.02,-.1,t),box('d',.09,.42,.09,0,.22,.25),box('d',1.3,.09,.09,0,.12,.15),box('d',1.3,.09,.09,0,.7,-.35),...[-1,1].flatMap(s=>[box('d',.1,1.75,.14,s*.66,.85,-.2,-.12),box('d',.1,.1,1.6,s*.66,.06,0),box('y',.14,.14,.55,s*.62,1.55,.05,.35),box('y',.14,.75,.14,s*.62,h+.3,.3,-.15),cyl('m',.03,.28,s*.47,h,.36,0,H),cyl('m',.2,.1,s*.78,1.4,.15,0,H)])];
 const SH={
- rack:()=>[...posts(1.3,1.3,2.3),box('f',1.4,.09,.09,0,2.3,.65),box('f',1.4,.09,.09,0,2.3,-.65),box('f',.09,.09,1.3,-.65,2.3,0),box('f',.09,.09,1.3,.65,2.3,0),...barb(1.4,.72)],
- bench:()=>[box('p',.34,.12,1.3,0,.48,.1),box('f',.1,.44,1,0,.22,.1),box('f',.08,1.15,.08,-.55,.57,-.5),box('f',.08,1.15,.08,.55,.57,-.5),...barb(1.18,-.5,1.75)],
+ rack:()=>[...[-1,1].flatMap(s=>[box('d',.09,2.3,.09,s*.6,1.15,.6),box('d',.09,2.3,.09,s*.6,1.15,-.35),box('d',.09,1.75,.09,s*.6,.87,-.78),box('d',.09,.1,1,s*.6,2.22,.12),box('d',.09,.08,1.6,s*.6,.05,-.05),box('m',.06,.14,.12,s*.6,1.3,.69),cyl('m',.03,.3,s*.75,1.3,-.78,0,H),cyl('m',.03,.3,s*.75,.6,-.78,0,H),cyl('p',.2,.08,s*.72,.6,-.78,0,H),cyl('k',.025,.35,s*.2,2.25,.68,H)]),box('d',1.25,.08,.08,0,2.24,.58),box('d',1.25,.08,.08,0,2.24,-.35),box('d',1.25,.09,.08,0,1.45,-.78),box('d',1.25,.09,.08,0,.5,-.78),...barb(1.36,.72)],
+ plat:()=>[box('d',2.35,.07,1.35,0,.035,0),cyl('m',.03,2.2,0,.3,.1,0,H),...[-1,1].flatMap(s=>[cyl('p',.23,.1,s*.72,.3,.1,0,H)])],
+ bench:()=>[...[-1,1].flatMap(s=>[box('f',.1,1.15,.1,s*.56,.58,-.35),box('f',.09,.7,.09,s*.6,.35,-.78),box('f',.09,.09,.5,s*.58,.75,-.55,-.15),box('m',.06,.12,.1,s*.56,.95,-.26),cyl('m',.03,.3,s*.75,.45,-.78,0,H),cyl('p',.2,.08,s*.72,.45,-.78,0,H)]),box('f',1.15,.08,.08,0,.16,-.78),box('f',1.15,.08,.08,0,.16,-.35),box('m',.6,.04,.4,0,.2,-.57),box('k',.32,.11,1.25,0,.46,.15),box('f',.1,.09,1.05,0,.16,.2),box('f',.1,.42,.1,0,.21,.7),...barb(1.02,-.24,1.75)],
  smith:()=>[...posts(1.7,.9,2.2),box('f',1.8,.09,.09,0,2.2,.45),box('f',1.8,.09,.09,0,2.2,-.45),...barb(1.2,.1,1.9)],
- legpress:()=>[box('f',.16,.16,2.1,-.4,.7,-.1,.55),box('f',.16,.16,2.1,.4,.7,-.1,.55),box('p',1,.1,.7,0,1.3,-.7,-1),box('p',.55,.12,.6,0,.4,.75),box('p',.55,.7,.12,0,.65,1.05,-.5),cyl('m',.24,.25,-.65,1,-.5,0,H),cyl('m',.24,.25,.65,1,-.5,0,H)],
- hack:()=>[box('f',.12,.12,2.1,-.35,.95,-.2,.85),box('f',.12,.12,2.1,.35,.95,-.2,.85),box('p',.6,.12,1,0,1.1,-.15,.85),box('f',.9,.1,.6,0,.2,.8,-.3),cyl('m',.23,.3,-.6,1.1,-.2,0,H),cyl('m',.23,.3,.6,1.1,-.2,0,H)],
+ legpress:()=>[...[-1,1].flatMap(s=>[box('d',.12,.12,2.1,s*.4,.98,-.28,.78),cyl('m',.03,1.7,s*.4,1.1,-.22,H+.78),box('d',.1,1.55,.1,s*.4,.78,-.95),box('d',.1,.09,2,s*.4,.05,0),cyl('m',.03,.4,s*.66,1.15,-.35,0,H),cyl('p',.23,.15,s*.62,1.15,-.35,0,H),box('y',.09,.09,.5,s*.34,1.42,-.45,.78),cyl('y',.025,.2,s*.36,.42,.55)]),box('d',.9,.1,.1,0,1.62,-.97),box('d',.9,.09,.09,0,.05,-.9),box('y',.95,.1,.66,0,1.2,-.3,-.79),box('m',.85,.04,.56,0,1.16,-.24,-.79),box('k',.5,.11,.45,0,.34,.5),box('k',.5,.75,.11,0,.52,.87,.9)],
+ hack:()=>[...[-1,1].flatMap(s=>[box('d',.1,.1,2.2,s*.36,1,-.12,.85),box('d',.1,1.75,.1,s*.36,.87,-.9),box('d',.09,.09,1.9,s*.36,.05,0),cyl('m',.03,.45,s*.62,1.2,-.25,0,H),cyl('p',.22,.12,s*.58,1.2,-.25,0,H),cyl('m',.03,.3,s*.55,.5,-.9,0,H),box('k',.15,.14,.22,s*.17,1.62,-.38,.85)]),box('d',.8,.1,.1,0,1.72,-.9),box('d',.8,.09,.09,0,.05,-.9),box('n',.95,.08,.1,0,1.2,-.25),box('n',.6,.07,.85,0,1.05,-.1,.85),box('k',.42,.1,.9,0,1.16,0,.85),box('m',.85,.05,.6,0,.32,.72,-.5)],
  calf:()=>[...stackM(-.5),box('p',.6,.12,.35,0,1.45,.1),box('f',.1,.1,.6,0,1.55,-.2),box('f',.7,.2,.4,0,.1,.35)],
- hip:()=>[box('p',1,.35,.4,0,.45,-.6),box('f',1.2,.1,1.5,0,.06,0),cyl('p',.1,1,0,.7,.1,0,H),cyl('m',.24,.2,-.65,.6,.1,0,H),cyl('m',.24,.2,.65,.6,.1,0,H)],
+ hip:()=>[box('k',.5,.62,.12,0,.68,-.3,-.45),box('k',.42,.1,.4,0,.4,.08),box('d',.12,.1,1.5,0,.14,0),box('d',.1,.3,.1,0,.27,.05),box('m',.85,.06,.6,0,.3,.68,-.55),...[-1,1].flatMap(s=>[box('d',.09,.6,.1,s*.34,.3,-.78),box('y',.08,.5,.1,s*.36,.5,.15),box('y',.08,.08,.6,s*.36,.3,-.1),cyl('m',.03,.4,s*.55,.35,.0,0,H),cyl('p',.2,.07,s*.5,.35,.0,0,H)]),box('d',.76,.09,.1,0,.6,-.78),box('d',.66,.08,.08,0,.25,-.78),box('y',.8,.07,.07,0,.76,.15),cyl('k',.09,.55,0,.76,.15,0,H)],
  legext:()=>[...stackM(-.55),...seat(.05),cyl('p',.09,.5,0,.2,.6,0,H),box('f',.07,.4,.07,.3,.35,.55)],
  legcurl:()=>[...stackM(-.6),...seat(0),cyl('p',.09,.5,0,.65,.4,0,H),cyl('p',.09,.5,0,.5,.72,0,H)],
- backext:()=>[box('p',.6,.14,.35,0,.95,-.2,.5),box('f',.1,.1,1.3,0,.5,.15,.6),cyl('p',.08,.5,0,.35,.55,0,H),box('f',.7,.08,1.2,0,.05,0)],
+ backext:()=>[...[-1,1].map(s=>box('k',.24,.16,.32,s*.14,.95,-.25,.4)),box('f',.1,.1,1.15,0,.58,.1,.6),box('f',.1,.75,.1,0,.4,-.3),box('f',.1,.08,1.25,0,.05,0),box('f',.6,.08,.09,0,.05,-.6),box('f',.6,.08,.09,0,.05,.6),cyl('k',.08,.55,0,.45,.55,0,H),box('m',.45,.04,.25,0,.2,.5,-.4)],
  lat:()=>[...stackM(-.65),box('f',.1,2.2,.1,0,1.1,-.45),box('f',.1,.1,.9,0,2.2,0),box('p',.45,.12,.4,0,.5,.35),cyl('p',.08,.5,0,.72,.05,0,H),cyl('m',.025,1.1,0,1.8,.35,0,H)],
  row:()=>[...stackM(-.75),box('p',.4,.12,1,0,.42,.35),box('f',.1,.38,1,0,.19,.35),box('f',.6,.35,.08,0,.3,-.35,-.4),cyl('m',.03,.4,0,.75,-.2,0,H)],
  cable:()=>[-1,1].flatMap(s=>[box('f',.35,2.2,.4,s*1.3,1.1,0),box('m',.26,.9,.45,s*1.3,.6,0),cyl('p',.09,.08,s*1.05,1.5,.1,H)]).concat([box('f',2.4,.1,.12,0,2.2,0),cyl('m',.025,.9,0,2.05,.2,0,H)]),
  chest:()=>[...stackM(-.55),...seat(.15),box('f',.08,.08,.7,-.5,.95,.15),box('f',.08,.08,.7,.5,.95,.15),cyl('p',.05,.3,-.42,.95,.5,0,H),cyl('p',.05,.3,.42,.95,.5,0,H)],
  shoulder:()=>[...stackM(-.55),...seat(.15),box('f',.08,.08,.7,-.45,1.45,0),box('f',.08,.08,.7,.45,1.45,0),cyl('p',.05,.3,-.38,1.45,.35,0,H),cyl('p',.05,.3,.38,1.45,.35,0,H)],
  pec:()=>[...stackM(-.45),...seat(.15),box('f',1.3,.08,.08,0,1.6,0),box('p',.1,.6,.12,-.6,1.2,.3),box('p',.1,.6,.12,.6,1.2,.3)],
- db:()=>[box('f',3,.07,.35,0,.4,.1,.3),box('f',3,.07,.35,0,.85,-.15,.3),box('f',.08,1,.6,-1.5,.5,0),box('f',.08,1,.6,1.5,.5,0),...Array.from({length:9},(_,i)=>[cyl('p',.1,.24,-1.3+i*.325,.54,.12,H),cyl('m',.09,.22,-1.3+i*.325,.99,-.13,H)]).flat()],
- adj:()=>[box('p',.32,.1,.4,0,.46,.45),box('p',.32,.1,.95,0,.72,-.2,.55),box('f',.1,.4,1,0,.2,.05),box('f',.5,.07,.08,0,.04,.55),box('f',.5,.07,.08,0,.04,-.5)],
+ db:()=>[box('d',3,.07,.35,0,.4,.1,.3),box('d',3,.07,.35,0,.85,-.15,.3),...[-1,1].flatMap(s=>[box('d',.08,1.05,.09,s*1.53,.5,.12,-.42),box('d',.08,.09,.65,s*1.53,.05,.02),box('d',.08,.9,.08,s*1.53,.45,-.3)]),...Array.from({length:10},(_,i)=>[[.54,.14],[.99,-.11]].flatMap(([y,z])=>[cyl('k',.1,.13,-1.33+i*.295,y,z+.11,H+.3),cyl('k',.1,.13,-1.33+i*.295,y+.05,z-.13,H+.3),cyl('m',.03,.2,-1.33+i*.295,y+.02,z,H+.3)])).flat()],
+ adj:()=>[box('k',.3,.1,.38,0,.47,.5),box('k',.3,.1,.95,0,.76,-.2,.5),box('d',.09,.09,1.25,0,.12,0),box('n',.07,.55,.07,0,.4,-.25,-.35),box('n',.07,.35,.07,0,.28,.45),box('d',.45,.07,.08,0,.05,.62),box('d',.45,.07,.08,0,.05,-.62)],
  kb:()=>[box('f',1.4,.07,.4,0,.35,0),box('f',.07,.4,.4,-.7,.2,0),box('f',.07,.4,.4,.7,.2,0),...[-.5,-.17,.17,.5].map((x,i)=>cyl('p',.1+i*.012,.22,x,.5,0))],
- pull:()=>[...stackM(-.5),box('f',.09,2.3,.09,-.5,1.15,-.2),box('f',.09,2.3,.09,.5,1.15,-.2),cyl('m',.03,1.2,0,2.25,-.1,0,H),box('p',.6,.1,.35,0,.6,.15),box('f',.08,.08,.6,-.4,1.2,.1),box('f',.08,.08,.6,.4,1.2,.1)],
+ pull:()=>[box('d',.5,1.9,.3,0,.95,-.6),box('d',.12,2.35,.14,-.52,1.17,-.35),box('d',.12,2.35,.14,.52,1.17,-.35),box('d',1.25,.14,.1,0,2.32,-.3),box('d',1.1,.09,.09,0,1.3,-.35),box('k',.55,.32,.12,0,.85,-.05),box('y',.12,.5,.12,0,1.2,-.1),...[-1,1].flatMap(s=>[box('d',.1,.1,1.2,s*.52,.08,.1),box('d',.1,.35,.1,s*.48,.2,.6),box('m',.32,.05,.28,s*.42,.38,.58),cyl('k',.03,.45,s*.5,1.15,-.05,H),cyl('k',.03,.35,s*.45,2.32,-.1,H),cyl('k',.03,.35,s*.18,2.32,-.1,H)])],
+ latrow:()=>[box('f',.5,2.1,.3,0,1.05,-.85),box('m',.36,.9,.35,0,.55,-.85),box('f',.09,2.3,.09,0,1.15,-.5,.1),box('f',.08,.08,.8,0,2.25,-.25),cyl('m',.025,1,0,1.9,.05,0,H),cyl('p',.08,.55,0,.72,-.05,0,H),box('p',.38,.1,1,0,.5,.45),box('f',.09,.45,.09,0,.23,.85),box('f',.09,.08,1.3,0,.1,.2)],
+ bitri:()=>[box('f',.5,1.5,.3,0,.75,-.6),box('m',.36,.8,.35,0,.5,-.6),box('p',.6,.09,.5,0,.95,.1,.2),box('f',.09,.9,.09,0,.45,.2),box('p',.4,.1,.35,0,.55,.55),box('f',.09,.5,.09,0,.27,.55),cyl('p',.05,.4,0,1.15,-.25,0,H),box('f',.07,.07,.5,-.35,.85,-.1,-.5),box('f',.07,.07,.5,.35,.85,-.1,-.5)],
+ multi:()=>[box('f',.5,1.5,.3,0,.75,-.6),box('m',.36,.8,.35,0,.5,-.6),box('p',.42,.1,.42,0,.5,.15),box('p',.4,.9,.11,0,1,.42,.15),box('f',.09,.09,1.2,0,.12,.1),box('f',.09,1,.09,-.5,.6,.5),box('f',.09,1,.09,.5,.6,.5),box('f',.07,.07,.9,-.48,1.15,.1),box('f',.07,.07,.9,.48,1.15,.1),cyl('p',.05,.25,-.4,1.15,-.3,0,H),cyl('p',.05,.25,.4,1.15,-.3,0,H)],
+ legec:()=>[box('f',.5,1.5,.3,0,.75,-.6),box('m',.36,.8,.35,0,.5,-.6),box('p',.45,.12,.5,0,.55,.2),box('p',.42,.6,.11,0,.95,.5,.15),cyl('p',.08,.5,0,.95,-.15,0,H),cyl('p',.08,.5,0,.3,-.15,0,H),box('f',.07,.65,.07,.3,.6,-.1),box('f',.09,.45,.5,0,.25,.2)],
+ slp:()=>[box('f',.5,1.5,.3,0,.75,-.35),box('m',.36,.8,.35,0,.5,-.35),box('p',.45,.12,.45,0,.45,.3),box('p',.42,.65,.11,0,.85,.58,.2),box('f',.6,.5,.08,0,.85,-.72,-.3),box('f',.09,.8,.09,-.3,.4,-.68,.2),box('f',.09,.8,.09,.3,.4,-.68,.2),box('f',.09,.09,1.4,0,.1,0)],
+ pfly:()=>[box('k',.4,.1,.4,0,.48,.6),box('k',.38,.95,.11,0,.85,.2,-.75),box('d',.1,.1,1.8,0,.1,0),box('d',.8,.1,.1,0,.05,.85),box('d',.1,.8,.1,0,.4,.35),box('d',.1,.9,.1,0,.45,-.5),box('y',.08,.08,.9,-.45,.95,-.25,.35),box('y',.08,.08,.9,.45,.95,-.25,.35),box('d',1,.09,.09,0,.8,-.6),cyl('k',.04,.3,-.38,1.12,.1,0,H),cyl('k',.04,.3,.38,1.12,.1,0,H),...pair('m',.75,-.6)],
+ pshl:()=>[box('k',.42,.11,.42,0,.5,.25),box('k',.4,.85,.11,0,1,-.02,-.1),box('d',.1,1.3,.12,-.45,.65,-.4,.15),box('d',.1,1.3,.12,.45,.65,-.4,.15),box('d',1,.1,.1,0,.1,-.5),box('d',1,.1,.1,0,.1,.5),box('d',.1,.1,1.5,0,.1,0),box('d',.09,.45,.09,0,.25,.25),box('y',.1,.14,.7,-.48,1.25,.05),box('y',.1,.14,.7,.48,1.25,.05),cyl('k',.04,.28,-.38,1.25,.4,0,H),cyl('k',.04,.28,.38,1.25,.4,0,H),...pair('m',1.3,-.35,.6)],
+ iso:()=>[box('k',.36,.11,.45,0,.52,.35),box('k',.36,.11,.75,0,.56,-.25,.12),cyl('k',.08,.5,0,.25,.75,0,H),box('d',.09,2,.09,-.5,.95,.1,-.5),box('d',.09,2,.09,.5,.95,.1,-.5),box('d',1.1,.09,.09,0,1.75,-.35),box('d',.09,1.8,.09,-.5,.9,-.45),box('d',.09,1.8,.09,.5,.9,-.45),box('d',1.1,.09,.09,0,.35,.4),box('d',.1,.1,1.5,0,.3,0),cyl('m',.03,.45,-.35,1,0,0,H),cyl('m',.03,.45,.35,1,0,0,H),...pair('m',1,-.05)],
+ lsp:()=>[box('k',.36,.11,.4,0,.42,.55),box('k',.36,.1,.95,0,.68,0,.5),box('d',.1,1.75,.1,-.58,.87,.35),box('d',.1,1.75,.1,.58,.87,.35),box('d',.1,1.75,.1,-.58,.87,-.5),box('d',.1,1.75,.1,.58,.87,-.5),box('d',1.25,.1,.1,0,1.72,.35),box('d',1.25,.1,.1,0,1.72,-.5),box('d',.1,.1,1.7,-.58,.06,0),box('d',.1,.1,1.7,.58,.06,0),box('y',.1,.9,.1,-.42,1.25,0,.5),box('y',.1,.9,.1,.42,1.25,0,.5),cyl('k',.04,.3,-.3,.95,.2,0,H),cyl('k',.04,.3,.3,.95,.2,0,H),...pair('m',1.1,-.05,.7)],
+ pdec:()=>press(.82,-.05),pinc:()=>press(1.12,-.35),pchest:()=>press(.97,-.12),
+ tbar:()=>[box('k',.4,.11,.7,0,1.15,-.05,.45),box('d',.1,1.05,.1,-.28,.52,-.5,.12,.18),box('d',.1,1.05,.1,.28,.52,-.5,.12,-.18),box('d',1,.1,.1,0,.06,-.8),box('d',.8,.1,.1,0,.06,.8),box('d',.1,.1,1.6,0,.07,0),box('d',.09,.7,.09,0,.6,.1,-.3),box('m',.6,.05,.45,0,.2,.6,.2),box('m',.07,.07,1.1,0,.6,.1),cyl('m',.03,.9,0,.68,.4,0,H),cyl('k',.24,.16,-.42,.62,-.5,0,H),cyl('k',.24,.16,.42,.62,-.5,0,H),cyl('m',.03,1.2,0,.62,-.5,0,H)],
+ prow:()=>[box('k',.42,.11,.4,0,.62,.25),box('k',.3,.5,.11,0,1.05,-.12),box('d',.1,1,.1,0,.5,-.1),box('d',.09,.55,.09,0,.3,.25),box('m',.34,.05,.45,-.26,.16,.5,.25),box('m',.34,.05,.45,.26,.16,.5,.25),box('d',1.3,.1,.1,0,.1,-.3),...[-1,1].flatMap(s=>[box('d',.1,.1,1.7,s*.66,.06,0),box('d',.12,.7,.2,s*.5,.38,.1),box('y',.14,.9,.14,s*.4,.95,-.12,-.15),cyl('m',.025,.3,s*.42,1.38,0,0,H),cyl('k',.2,.12,s*.66,.9,-.3,0,H),cyl('m',.03,.3,s*.68,.9,-.3,0,H)])],
+ lrow:()=>[box('k',.42,.11,.4,0,.62,.3),box('k',.3,.5,.11,0,1.05,-.05),box('d',.1,1,.1,0,.5,-.03),box('d',.09,.55,.09,0,.3,.3),box('m',.34,.05,.45,-.26,.14,.6,.15),box('m',.34,.05,.45,.26,.14,.6,.15),box('d',1.3,.1,.1,0,.1,-.3),box('d',1,.1,.1,0,1.5,-.65),...[-1,1].flatMap(s=>[box('d',.1,.1,1.7,s*.66,.06,0),box('d',.11,1.6,.12,s*.4,.8,-.65),box('y',.14,.14,.6,s*.5,1.62,-.4,.25),box('y',.14,.85,.14,s*.5,1.2,-.15,-.2),cyl('m',.025,.28,s*.42,.8,-.02,0,H),cyl('k',.2,.12,s*.72,1.6,-.45,0,H),cyl('m',.03,.3,s*.7,1.6,-.45,0,H)])],
+ hrow:()=>[box('k',.42,.11,.4,0,.52,.5),box('d',.09,.5,.09,0,.26,.5),box('k',.3,.45,.11,0,1,.22),cyl('k',.08,.55,0,.72,.3,0,H),box('d',.1,1.1,.1,0,.55,.15),box('d',1.2,.1,.1,0,.3,-.5),box('d',1.2,.1,.1,0,.75,-.5),...[-1,1].flatMap(s=>[box('d',.1,1.75,.1,s*.55,.85,-.5,.15),box('d',.1,1.75,.1,s*.55,.85,-.05,-.2),box('d',.1,.1,1.5,s*.55,.06,0),box('y',.13,.13,1.3,s*.5,1.85,.05,.1),box('y',.13,.75,.13,s*.5,1.5,-.5,.25),cyl('m',.025,.3,s*.36,1.75,.62,0,H),cyl('k',.22,.12,s*.68,1.2,-.6,0,H),cyl('m',.03,.3,s*.7,1.2,-.6,0,H),cyl('k',.22,.1,s*.68,.5,-.45,0,H)])],
+ lsup:()=>[box('k',.36,.12,1,0,.5,.55),box('d',.1,.45,.1,0,.23,.85),box('d',.1,.1,1.9,0,.08,0),box('d',1.1,.1,.1,0,1.3,-.5),box('d',1.1,.1,.1,0,.08,-.6),box('n',.12,.1,.7,-.1,.5,-.2,.35),box('n',.12,.1,.7,.1,.5,-.2,.35),...[-1,1].flatMap(s=>[box('d',.11,1.5,.11,s*.45,.75,-.5),box('m',.26,.65,.05,s*.42,.75,-.28,-.1),box('m',.26,.4,.05,s*.42,.28,-.08,-.3),box('n',.1,1.15,.1,s*.45,1.85,-.35,.12),cyl('m',.03,.3,s*.36,2.25,-.2,0,H),cyl('k',.2,.1,s*.66,1.05,-.5,0,H),cyl('m',.03,.35,s*.65,.35,-.25,0,H),cyl('k',.14,.08,s*.68,.35,-.25,0,H)])],
+ ppd:()=>[box('k',.44,.12,.42,0,.5,.5),box('d',.09,.5,.09,0,.25,.5),cyl('k',.09,.6,0,.78,.25,0,H),box('d',.1,.95,.1,0,.47,.15),box('d',1,.1,.1,0,.08,-.5),box('d',.1,.1,1.3,0,.08,0),...[-1,1].flatMap(s=>[box('d',.13,1.1,.16,s*.42,.55,-.4,.12),box('y',.15,1.15,.15,s*.42,1.5,-.15,.4),cyl('m',.03,.4,s*.42,2.05,.2,0,H),cyl('k',.2,.12,s*.6,1,-.45,0,H),cyl('m',.03,.3,s*.62,1,-.45,0,H),box('d',.1,.1,1.1,s*.48,.06,-.2)])],
+ xpd:()=>[box('m',1,.07,.8,0,.06,.42),box('k',.4,.1,.36,0,.55,.42),box('d',.09,.5,.09,0,.28,.42),cyl('k',.09,.62,0,.82,.15,0,H),box('d',.12,1.2,.12,0,.6,.02),box('k',.28,.5,.1,0,1.1,.06),box('d',.8,.1,.1,0,1.3,-.25),...[-1,1].flatMap(s=>[box('d',.11,1.3,.13,s*.36,.65,-.3),box('y',.14,1.35,.12,s*.06,1.85,-.15,0,s*.5),box('y',.1,.95,.1,s*.55,.85,-.1,0,s*.35),box('k',.14,.1,.14,s*.7,.4,-.1),cyl('k',.025,.45,s*.52,2.25,.1,0,H),cyl('k',.2,.1,s*.62,.55,-.45,0,H),cyl('m',.03,.35,s*.6,.55,-.45,0,H)])],
+ vrow:()=>[box('d',.45,1.65,.3,.12,.82,-.65),box('m',.3,.75,.32,.14,.5,-.65),box('k',.38,.1,.4,0,.5,.45),box('k',.28,.5,.1,0,1,.08),box('d',.1,1.6,.1,0,.8,-.1),box('d',.1,.1,1.3,0,.1,.15),box('d',.09,.45,.09,0,.27,.45),box('d',.5,.08,.1,0,.08,.75),box('m',.18,.3,.05,.3,.25,.1,-.3),box('y',.75,.09,.09,0,1.5,-.05),...[-1,1].flatMap(s=>[box('y',.09,.85,.1,s*.34,1.4,0),cyl('k',.03,.28,s*.42,.98,.08,0,H)])],
+ dual:()=>[...[-1,1].flatMap(s=>{const t=s*.825;return[box('d',.09,2.2,.09,s*.25,1.1,-.35),box('d',.09,2.2,.09,s*.68,1.1,.116),box('m',.07,2.15,.07,s*.85,1.08,.3),box('d',.95,.1,.1,s*.55,2.2,-.025,H,t),box('d',.95,.12,.08,s*.55,.05,-.025,H,t),box('y',.5,.05,.34,s*.465,1.95,-.117,H,t),box('m',.36,.16,.5,s*.465,.4,-.117,H,t),box('k',.12,.14,.14,s*.85,1.3,.36),cyl('k',.025,.22,s*.85,1.08,.42,0,H),cyl('k',.025,.4,s*.28,2.3,-.1,H)]}),box('d',.5,.09,.09,0,2.2,-.35),box('d',.5,.09,.09,0,1.05,-.35),box('d',.5,.09,.09,0,.1,-.35)],
+ shtr:()=>[...[-1,1].flatMap(s=>[box('d',.09,1.95,.09,s*.34,.98,-.3),cyl('m',.025,1.5,s*.34,1.15,-.17),box('d',.08,.08,.75,s*.45,.05,.15),cyl('n',.2,.07,s*.22,1.42,-.04,H),box('n',.05,.62,.05,s*.3,1.08,.06,-.1),cyl('k',.03,.26,s*.3,.7,.17,-H*.5)]),box('d',.78,.2,.3,0,1.92,-.25),box('d',.78,.09,.09,0,.05,-.2),box('m',.46,.55,.22,0,.55,-.32),box('d',.72,.2,.06,0,1.16,-.1),box('k',.2,.3,.12,0,1.5,.07)],
+ super:()=>[...[-1,1].flatMap(s=>[box('d',.1,1.3,.1,s*.5,.62,-.72,.2),box('d',.09,.09,1.7,s*.5,.05,0),box('d',.09,.85,.09,s*.5,.45,.72),box('d',.08,.08,1.3,s*.5,.85,.1,-.03),box('y',.08,.08,1.05,s*.24,1.25,-.15,-.35),box('k',.14,.3,.22,s*.17,1.45,.42),box('d',.09,.7,.09,s*.5,1.3,-.35,-.3),cyl('m',.03,.3,s*.6,1.58,-.25,0,H),cyl('p',.22,.13,s*.62,1.58,-.25,0,H),cyl('k',.03,.25,s*.34,1.38,.6,H)]),box('y',1.1,.1,.1,0,1.05,-.6),cyl('y',.05,1,0,.9,-.66,0,H),box('m',.85,.05,.75,0,.14,.3,.08),box('d',1,.09,.09,0,.3,-.78)],
+ vlp:()=>[...[-1,1].flatMap(s=>[cyl('m',.03,1.8,s*.42,1,-.1),box('d',.1,1.95,.1,s*.5,.98,-.3),box('d',.08,1.3,.08,s*.56,.65,.42,-.2),box('d',.08,.08,1.2,s*.56,.06,0),box('d',.08,.08,.75,s*.54,1.3,0),cyl('m',.03,.3,s*.6,1.4,-.1,0,H),cyl('p',.2,.1,s*.6,1.4,-.1,0,H),cyl('p',.2,.1,s*.62,.8,-.3,0,H)]),box('d',1.1,.1,.1,0,1.92,-.3),box('d',1.1,.08,.08,0,.06,-.5),box('y',.95,.1,.1,0,1.4,-.1),box('y',.8,.07,.5,0,1.32,.05),box('k',.45,.1,.75,0,.25,-.05),box('k',.45,.1,.4,0,.34,.45,-.45)],
+ vsq:()=>[...[-1,1].flatMap(s=>[box('d',.08,1.05,.08,s*.42,.5,-.78,.1),box('d',.08,.08,1.8,s*.42,.06,0),box('y',.1,.12,1.15,s*.34,1.02,-.33),box('d',.08,1,.08,s*.42,.5,.2,.15),cyl('m',.03,.3,s*.5,.95,-.1,0,H),cyl('p',.2,.1,s*.5,.95,-.1,0,H),box('k',.15,.14,.26,s*.17,1.66,.32),cyl('y',.025,.2,s*.33,1.72,.25,0,H)]),box('y',.72,.1,.12,0,1.02,-.85),box('y',.6,.1,.1,0,1.02,-.5),box('y',.6,.1,.1,0,1.02,-.15),box('y',.11,.75,.11,0,1.4,-.12),box('y',.1,.1,.4,0,1.76,.04),box('y',.11,1.25,.08,0,1.3,.14),box('k',.42,1.05,.1,0,1.2,.24),box('d',.9,.08,.08,0,.4,-.8),box('m',.75,.05,.65,0,.16,.62,-.12)],
+ ile:()=>[...[-1,1].flatMap(s=>[box('n',.1,.5,.14,s*.42,.45,.28),cyl('n',.03,.3,s*.3,.3,.45,0,H),cyl('k',.07,.24,s*.17,.3,.45,0,H),cyl('m',.03,.5,s*.6,.4,.4,0,H),cyl('p',.22,.12,s*.55,.4,.4,0,H),cyl('m',.025,.3,s*.33,.6,-.1,H),box('d',.09,.5,.09,s*.34,.25,.2),box('d',.1,.08,1.35,s*.34,.05,0)]),box('d',.78,.09,.1,0,.46,.15),box('d',.78,.08,.08,0,.06,-.55),box('d',.1,.45,.1,0,.24,-.2),box('k',.46,.11,.5,0,.56,0),box('k',.4,.72,.11,0,.96,-.34,-.2)],
+ pbc:()=>[...[-1,1].flatMap(s=>[box('d',.08,1.05,.08,s*.52,.52,-.25),box('d',.08,.08,1.35,s*.52,.05,0),box('d',.07,.55,.07,s*.2,.65,-.05)]),box('d',1.1,.1,.08,0,.72,-.25),box('d',1.1,.08,.08,0,.2,-.25),box('d',.08,.65,.08,-.52,1.3,-.25),box('d',.08,.08,.3,-.52,1.6,-.12),box('k',.72,.1,.5,0,1,.02,-.5),box('k',.36,.1,.36,0,.5,.55),box('d',.08,.45,.08,0,.24,.55),box('y',.08,1,.08,.4,.55,-.45,.7),cyl('m',.03,.3,.4,.45,-.62,H),cyl('p',.2,.1,.52,1.15,-.15,0,H),cyl('m',.03,.3,-.6,.45,-.25,0,H),cyl('k',.025,.5,.15,.3,-.7,0,H)],
+ mlat:()=>[...[-1,1].flatMap(s=>[cyl('m',.06,2.1,s*.45,1.05,-.05),cyl('m',.06,2.1,s*.45,1.05,-.85),box('m',.08,.08,.8,s*.45,2.05,-.45),cyl('k',.08,.24,s*.15,.72,.3,0,H),cyl('m',.012,.35,s*.14,1.95,.3)]),box('d',.9,.16,.05,0,1.95,-.02),box('m',.9,.08,.08,0,2.05,-.85),box('m',.12,.12,.55,0,2.15,.1),box('d',.34,.75,.2,0,.5,-.2),box('d',.34,.75,.2,0,.5,-.72),box('d',.2,.75,.3,-.28,.5,-.46),box('d',.2,.75,.3,.28,.5,-.46),box('m',.9,.07,.07,0,.08,-.05),box('m',.1,.08,.9,0,.1,.4),box('m',.1,.45,.1,0,.25,.72),box('k',.32,.1,.42,0,.5,.68),box('d',.08,.65,.08,0,.4,.3),cyl('k',.025,1,0,1.75,.3,0,H)],
+ mpul:()=>[box('m',.08,.08,.75,.1,2.1,-.05),box('m',.07,2,.07,.1,1.05,.2),box('m',.08,.08,.55,.1,.06,-.05),box('k',.13,.2,.13,.1,1.5,.22),cyl('p',.1,.05,.1,2.16,.2,0,H),cyl('m',.012,.25,.1,1.28,.3),cyl('k',.025,.24,.1,1.15,.3,0,H)],
+ mrow:()=>[box('m',.1,.1,1.45,0,.12,0),box('k',.32,.1,.75,0,.48,.35),box('m',.08,.35,.08,0,.28,.15),box('m',.08,.35,.08,0,.28,.62),box('m',.5,.06,.1,0,.06,.72),box('m',.5,.32,.05,0,.32,-.4,-.35),cyl('p',.1,.05,0,.75,-.7,0,H),box('m',.07,.8,.07,0,.4,-.76),cyl('m',.012,.35,0,.74,-.5,H),cyl('k',.025,.42,0,.74,-.3,0,H)],
+ mab:()=>[...[-1,1].flatMap(s=>[box('m',.07,.07,.85,s*.3,1.75,.02,-.55),box('m',.06,.06,.35,s*.2,1.15,-.22),cyl('m',.012,.35,s*.12,1.9,.3),cyl('k',.025,.16,s*.12,1.7,.3,0,H)]),box('m',.7,.07,.07,0,1.97,.36),cyl('p',.1,.05,0,2.08,.34,0,H),box('k',.36,.62,.1,0,1.15,0)],
+ pov:()=>[...[-1,1].flatMap(s=>[box('d',.09,1.6,.1,s*.6,.77,.45,-.34),box('d',.09,.09,.75,s*.6,1.48,-.15),box('d',.09,1.5,.09,s*.6,.75,-.55),box('d',.08,.08,1.1,s*.6,.35,.02),box('d',.07,.07,.75,s*.6,1.15,-.15,.45),box('y',.09,.62,.16,s*.38,1.25,.02,.12),cyl('y',.17,.09,s*.47,1.1,-.15,0,H),box('k',.13,.26,.2,s*.29,1.42,.1),cyl('m',.03,.3,s*.74,.72,.42,0,H)]),cyl('p',.2,.08,-.72,.72,.42,0,H),cyl('y',.03,.7,0,1.55,.02,0,H),box('d',1.2,.08,.08,0,.35,-.5),box('d',.09,.08,1.1,0,.2,0),box('d',.09,.35,.09,0,.33,.2),box('k',.42,.11,.48,0,.55,.35,-.15),box('k',.4,.75,.11,0,.95,-.05,-.35),box('k',.28,.25,.1,0,1.4,-.22,-.35),box('m',.35,.05,.14,0,.15,.6)],
+ xover:()=>[...[-1,1].flatMap(s=>[box('d',.1,2.25,.09,s*2.15,1.12,-.22),box('d',.1,2.25,.09,s*2.15,1.12,.22),box('d',.1,.09,.5,s*2.15,2.25,0),box('d',.1,.09,1,s*2.15,.06,0),box('d',.07,.6,.07,s*2.15,.27,.36,-.6),box('d',.07,.6,.07,s*2.15,.27,-.36,.6),box('m',.24,.7,.34,s*2.12,.5,0),box('m',.07,2.1,.07,s*1.9,1.1,0),box('d',.3,.07,.07,s*2.02,2.1,0),box('d',.3,.07,.07,s*2.02,.08,0),box('k',.14,.2,.14,s*1.85,1.75,0),cyl('m',.012,.25,s*1.77,1.52,0),cyl('k',.025,.18,s*1.77,1.38,0,H),cyl('k',.025,.7,s*.25,2.28,0,H)]),box('d',4.3,.1,.1,0,2.28,0)],
+ decb:()=>[...[-1,1].flatMap(s=>[box('f',.1,1.45,.1,s*.56,.74,-.25),box('f',.09,.75,.09,s*.6,.38,-.9),box('f',.09,.09,.65,s*.58,.82,-.6,-.15),box('f',.08,.08,.6,s*.56,.1,-.02),box('m',.06,.12,.1,s*.56,1.15,-.16),cyl('m',.03,.3,s*.75,.5,-.9,0,H),cyl('p',.14,.06,s*.72,.5,-.9,0,H),cyl('k',.08,.25,s*.16,.95,.86,0,H),cyl('k',.07,.25,s*.16,.66,.92,0,H)]),box('f',1.15,.09,.09,0,.2,-.9),box('m',.75,.04,.5,0,.24,-.62),box('f',1.1,.08,.08,0,.1,.25),box('f',.1,.09,1.1,0,.1,.4),box('f',.09,.75,.09,0,.42,.8),box('f',.08,.3,.08,0,.24,-.1),box('k',.34,.11,1.15,0,.56,.22,-.3),...barb(1.22,-.16,1.75)],
+ incb:()=>[...[-1,1].flatMap(s=>[box('f',.1,1.6,.1,s*.56,.8,-.35),box('f',.09,.7,.09,s*.6,.35,-.78),box('f',.09,.09,.5,s*.58,.75,-.55,-.15),box('m',.06,.12,.1,s*.56,1.35,-.26),cyl('m',.03,.3,s*.75,.45,-.78,0,H),cyl('p',.2,.08,s*.72,.45,-.78,0,H)]),box('f',1.15,.08,.08,0,.16,-.78),box('f',1.15,.08,.08,0,.16,-.35),box('m',.6,.04,.4,0,.2,-.57),box('f',1.15,.08,.08,0,.75,-.35),box('k',.32,.11,1.05,0,.78,0,.75),box('k',.32,.1,.3,0,.5,.5,-.25),box('f',.1,.09,1.2,0,.14,.25),box('f',.09,.4,.09,0,.28,.45),...barb(1.42,-.24,1.75)],
+ fbar:()=>[...[-1,1].flatMap(s=>[box('d',.08,1.3,.08,s*.42,.64,.17,-.2),box('d',.08,1.3,.08,s*.42,.64,-.17,.2),box('d',.09,.08,.75,s*.42,.05,0)]),box('d',.9,.09,.12,0,1.28,0),box('d',.85,.07,.07,0,.06,0),...Array.from({length:5},(_,i)=>[-1,1].flatMap(q=>{const y=.2+i*.24,z=q*(.34-i*.05);return[cyl('m',.018,1.1,0,y,z,0,H),...[-1,1].map(s=>cyl('k',.115-i*.008,.16,s*.58,y,z,0,H))]})).flat()],
+ fez:()=>[...[-1,1].flatMap(s=>[box('d',.08,1.3,.08,s*.42,.64,.17,-.2),box('d',.08,1.3,.08,s*.42,.64,-.17,.2),box('d',.09,.08,.75,s*.42,.05,0)]),box('d',.9,.09,.12,0,1.28,0),box('d',.85,.07,.07,0,.06,0),...Array.from({length:5},(_,i)=>[-1,1].flatMap(q=>{const y=.2+i*.24,z=q*(.34-i*.05);return[...[-1,1].flatMap(s=>[cyl('m',.018,.3,s*.4,y,z,0,H),cyl('m',.018,.15,s*.19,y+.02,z,0,H+s*.5),cyl('m',.018,.14,s*.06,y+.02,z,0,H-s*.5)]),...[-1,1].map(s=>cyl('k',.115-i*.008,.16,s*.58,y,z,0,H))]})).flat()],
+ prea:()=>[box('k',.62,.1,.42,0,.9,-.1,-.75),box('k',.3,.1,.42,0,.47,.48),box('f',.09,.09,1.15,0,.1,0),box('f',.09,.75,.09,0,.45,0),box('f',.09,.4,.09,0,.25,.5),box('f',.75,.08,.09,0,.05,-.5),box('f',.5,.08,.09,0,.05,.58),...[-1,1].map(s=>box('f',.08,.75,.08,s*.33,.42,-.5)),cyl('m',.025,1.2,0,.84,-.5,0,H),...[-1,1].map(s=>cyl('p',.15,.08,s*.52,.84,-.5,0,H))],
+ latr:()=>[...[-1,1].flatMap(s=>[cyl('m',.06,1.55,.56+s*.24,.78,-.1),cyl('f',.13,.05,-.35+s*.22,1.18,-.38,H),box('f',.05,.05,.5,-.35+s*.28,1.08,-.15,.35),cyl('k',.075,.28,-.35+s*.28,.95,.18,H),cyl('k',.02,.2,-.35+s*.14,1,-.02)]),box('d',.5,.22,.1,.56,1.42,-.1),box('d',.32,.6,.2,.56,.55,-.1),box('m',.55,.07,.3,.56,.05,-.1),box('m',.1,1.15,.1,-.35,.6,-.3,-.1),box('m',.4,.06,.06,-.35,1.15,-.33),box('m',.7,.08,.07,.1,.85,-.28),box('m',.1,.08,1,-.35,.05,.05),box('m',.8,.07,.08,.1,.05,-.1),box('k',.22,.32,.09,-.35,.88,.02),box('k',.34,.1,.34,-.35,.5,.4),box('m',.1,.42,.1,-.35,.24,.42)],
+ cdual:()=>[...[-1,1].flatMap(s=>[box('d',.09,2.15,.09,s*.62,1.07,-.35),box('m',.07,2.05,.07,s*.62,1.05,.2),box('d',.09,.08,.9,s*.62,.05,0),box('d',.09,.08,.65,s*.62,2.1,-.08),box('m',.3,.65,.22,s*.36,.45,-.33),box('n',.12,.2,.13,s*.62,1.45,.26),cyl('k',.025,.2,s*.62,1.22,.34,0,H),box('n',.4,.07,.07,s*.5,2.2,.22,0,-s*.25)]),box('d',1.25,.1,.09,0,2.1,-.35),box('d',1.25,.08,.08,0,.08,-.35),box('n',.65,.07,.07,0,2.25,.22)],
+ dbs:()=>[...[-1,1].flatMap(s=>[box('f',.08,1.15,.08,s*.75,.57,-.25),box('f',.08,.08,.65,s*.75,.05,0),box('f',.07,.07,.45,s*.75,.3,0,.3)]),...[[.32,.14],[.72,-.02],[1.1,-.16]].flatMap(([y,z],t)=>[box('f',2.1,.05,.3,0,y,z,.3),...Array.from({length:7},(_,i)=>[cyl('k',.09,.11,-.9+i*.3,y+.1,z+.1,H+.3),cyl('k',.09,.11,-.9+i*.3,y+.16,z-.1,H+.3),cyl('m',.025,.16,-.9+i*.3,y+.13,z,H+.3)]).flat()])],
+ pecf:()=>[box('d',.12,2.05,.12,0,1.02,-.45),box('d',.12,.1,1.3,0,.1,.05),box('d',1.1,.08,.1,0,.05,-.62),...[-1,1].flatMap(s=>[box('d',.08,.6,.08,s*.28,.25,-.55,0,s*.75),box('y',.5,.08,.09,s*.4,1.9,-.3),box('m',.35,.03,.25,s*.27,2,-.35),box('y',.09,1.05,.09,s*.65,1.4,-.25),box('k',.07,.38,.18,s*.6,1,-.2),cyl('k',.022,.25,s*.72,1.22,-.08,H)]),box('k',.34,.65,.1,0,.95,-.2,-.1),box('k',.32,.09,.3,0,.52,.05),box('d',.09,.4,.09,0,.28,.05),cyl('k',.045,.6,0,.18,.68,0,H)],
  ab:()=>[...stackM(-.45),...seat(.1),cyl('p',.09,.5,0,1.15,.35,0,H)],
  mat:()=>[-1,0,1].map(i=>box('p',1.15,.05,2.6,i*1.3,.03,0)),
  tread:()=>[box('f',.8,.2,1.8,0,.12,.05),box('m',.5,.04,1.6,0,.24,.1),box('f',.06,1.1,.06,-.36,.7,-.7),box('f',.06,1.1,.06,.36,.7,-.7),box('p',.75,.35,.08,0,1.35,-.72,-.4)],
@@ -237,21 +412,29 @@ const GM=(()=>{
  function init(){
   if(!window.THREE)throw 0;
   R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
-  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(36,1,.5,120);
+  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(36,1,.5,320);
   scene.add(new THREE.HemisphereLight(0xffffff,0x77777f,.85));const s=new THREE.DirectionalLight(0xffffff,.65);s.position.set(-6,14,9);scene.add(s);
   root=new THREE.Group();scene.add(root);G.b=new THREE.BoxGeometry(1,1,1);G.c=new THREE.CylinderGeometry(1,1,1,18);
   const M=(c,op)=>new THREE.MeshLambertMaterial({color:c,transparent:!!op,opacity:op||1,depthWrite:!op});
-  mats={ok:{f:M(0xd9d9de),p:M(0x8d8d96),m:M(0x6f6f78)},lit:{f:M(0xffffff),p:M(0xffd60a),m:M(0xffe45c)},dim:{f:M(0x68686f),p:M(0x5a5a61),m:M(0x515158)},bad:{f:M(0x8f1d28),p:M(0xf0404d),m:M(0xd98a90)},sel:{f:M(0xffffff),p:M(0xffd60a),m:M(0xffe45c)},
-   floor:M(0x3c3c42),edge:M(0x232326),wall:M(0xffffff,.09),sh:new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.24,depthWrite:false}),lsh:new THREE.MeshBasicMaterial({color:0xffd60a,transparent:true,opacity:.45,depthWrite:false}),hit:new THREE.MeshBasicMaterial({visible:false})};
+  mats={ok:{n:M(0x8a1830),y:M(0xd9a400),d:M(0x26262a),k:M(0x141416),f:M(0xd9d9de),p:M(0x944a1f),m:M(0x6f6f78)},lit:{n:M(0xffe45c),y:M(0xffd60a),d:M(0xffffff),k:M(0xffd60a),f:M(0xffffff),p:M(0xffd60a),m:M(0xffe45c)},dim:{n:M(0x5a5a61),y:M(0x5a5a61),d:M(0x4b4b51),k:M(0x45454a),f:M(0x68686f),p:M(0x5a5a61),m:M(0x515158)},bad:{n:M(0xf0404d),y:M(0xf0404d),d:M(0x8f1d28),k:M(0xf0404d),f:M(0x8f1d28),p:M(0xf0404d),m:M(0xd98a90)},sel:{n:M(0xffe45c),y:M(0xffd60a),d:M(0xffffff),k:M(0xffd60a),f:M(0xffffff),p:M(0xffd60a),m:M(0xffe45c)},
+   floor:M(0x3c3c42),edge:M(0x232326),wall:M(0xffffff,.09),sh:new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.24,depthWrite:false}),lsh:new THREE.MeshBasicMaterial({color:0xffd60a,transparent:true,opacity:.45,depthWrite:false}),solid:M(0x9c9ca6),col:M(0xc9c9d0),step:M(0x7c7c86),wc:M(0xe8e8ee),turf:M(0x2f6b38),zone:new THREE.MeshBasicMaterial({color:0xffd60a,transparent:true,opacity:.16,depthWrite:false}),hit:new THREE.MeshBasicMaterial({visible:false})};
   new ResizeObserver(size).observe(cv.parentElement);ready=true;size();bind();
  }
  function size(){const w=cv.parentElement.clientWidth,h=cv.parentElement.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();draw()}
  const mesh=(g,m,p,s,r)=>{const x=new THREE.Mesh(G[g],m);x.position.set(...p);x.scale.set(...s);if(r)x.rotation.set(r[0],0,r[1]);return x};
  let gym;
+ function rooms(L,P,w,d){const X=x=>x-w/2,Y=z=>z-d/2,add=(m,p,s,r)=>L.add(mesh('b',m,p,s,r));
+  [[0,0,w,0],[0,d,w,d],[0,0,0,d],[w,0,w,d]].forEach(([a,b,c,e])=>add(mats.wall,[X((a+c)/2),.9,Y((b+e)/2)],[Math.abs(c-a)||.15,1.8,Math.abs(e-b)||.15]));
+  P.W.forEach(([a,b,c,e])=>add(mats.solid,[X((a+c)/2),.5,Y((b+e)/2)],[(Math.abs(c-a)||0)+.14,1,(Math.abs(e-b)||0)+.14]));
+  P.C.forEach(([a,b])=>add(mats.col,[X(a),.65,Y(b)],[.34,1.3,.34]));
+  P.ST.forEach(([a,b])=>{for(let i=0;i<8;i++){add(mats.step,[X(a+i*.28),.08+i*.055,Y(b+.65)],[.26,.16+i*.11,1.1]);add(mats.step,[X(a+i*.28),.95-i*.055+.02,Y(b-.65)],[.26,.12,1.1])}add(mats.solid,[X(a+1),.5,Y(b)],[2.3,1,.1])});
+  P.SP.forEach(([a,b])=>{L.add(mesh('c',mats.col,[X(a),.6,Y(b)],[.07,1.2,.07]));for(let i=0;i<11;i++){const t=i*.5,s=mesh('b',mats.step,[X(a)+Math.cos(t)*.42,.08+i*.09,Y(b)+Math.sin(t)*.42],[.76,.06,.3]);s.rotation.y=-t;L.add(s)}});
+  P.WC.forEach(([a,b,k])=>add(mats.wc,[X(a),k?.4:.2,Y(b)],k?[.45,.16,.35]:[.6,.4,.4]));
+  P.Z.forEach(z=>{if(!z.staff||o.staff)add(z.turf?mats.turf:mats.zone,[X(z.x+z.w/2),.02,Y(z.z+z.d/2)],[z.w-.2,.02,z.d-.2])})}
  function build(g){gym=g;if(!ready)return;root.clear();objs={};
   g.floors.forEach(([w,d],f)=>{const L=new THREE.Group();L.userData.f=f;L.position.y=f*5;root.add(L);
    L.add(mesh('b',mats.edge,[0,-.16,0],[w+.3,.2,d+.3]),mesh('b',mats.floor,[0,-.05,0],[w,.1,d]));
-   L.add(mesh('b',mats.wall,[0,1.1,-d/2],[w,2.2,.1]),mesh('b',mats.wall,[-w/2,1.1,0],[.1,2.2,d]),mesh('b',mats.wall,[w/2,1.1,0],[.1,2.2,d]),mesh('b',mats.wall,[-w/4-.6,1.1,d/2],[w/2-1.2,2.2,.1]),mesh('b',mats.wall,[w/4+.6,1.1,d/2],[w/2-1.2,2.2,.1]));
+   const P=f===0&&PLANS[g.plan];if(P)rooms(L,P,w,d);else L.add(mesh('b',mats.wall,[0,1.1,-d/2],[w,2.2,.1]),mesh('b',mats.wall,[-w/2,1.1,0],[.1,2.2,d]),mesh('b',mats.wall,[w/2,1.1,0],[.1,2.2,d]),mesh('b',mats.wall,[-w/4-.6,1.1,d/2],[w/2-1.2,2.2,.1]),mesh('b',mats.wall,[w/4+.6,1.1,d/2],[w/2-1.2,2.2,.1]));
    g.machines.filter(m=>m.f===f).forEach(m=>{const k=K[m.k],q=new THREE.Group();SH[m.k]().forEach(([r,t,a,b,c,x,y,z,rx,rz])=>{const e=mesh(t,mats.ok[r],[x,y,z],[a,b,c],[rx,rz]);e.userData.r=r;q.add(e)});
     const s=mesh('b',mats.sh,[0,.012,0],[k.w+.1,.01,k.d+.1]);q.add(s);const h=mesh('b',mats.hit,[0,.9,0],[k.w,1.8,k.d]);h.userData.id=m.id;q.add(h);
     q.userData={s,h};q.position.set(m.x,0,m.z);q.rotation.y=(m.r||0)*H;L.add(q);objs[m.id]=q})});paint()}
@@ -262,11 +445,12 @@ const GM=(()=>{
   cam.position.set(v.x+r*Math.cos(v.p)*Math.sin(v.t),y+r*Math.sin(v.p),v.z+r*Math.cos(v.p)*Math.cos(v.t));cam.lookAt(v.x,y,v.z);R.render(scene,cam);labels()})}
  function labels(){const w=cv.clientWidth,h=cv.clientHeight,put=[],out=[];if(!gym)return;const c=gym.machines.filter(m=>(o.floor==='all'||m.f===o.floor)&&(m.id===o.sel||m.st==='broken'||(o.lit&&o.lit.has(m.id)))).sort((a,b)=>(b.id===o.sel)-(a.id===o.sel));const seen={};
   for(const m of c){const n=m.label||K[m.k].n;if(seen[n]&&m.id!==o.sel&&m.st!=='broken')continue;const p=new THREE.Vector3(m.x,m.f*5+2.1,m.z).project(cam),t=n+(m.st==='broken'?': out of order':''),W=t.length*7+16;let x=Math.min(w-W-6,Math.max(6,(p.x+1)/2*w-W/2)),y=(1-p.y)/2*h-24;if(y<62||y>h-26||p.z>1)continue;if(put.some(a=>x<a[0]+a[2]&&x+W>a[0]&&Math.abs(y-a[1])<25))continue;put.push([x,y,W]);seen[n]=1;out.push([t,x,y,m.id===o.sel?'sel':m.st==='broken'?'bad':''])}
+  const Q=PLANS[gym.plan];if(Q&&o.floor===0)for(const[t,x,z]of[...Q.Z.filter(z=>!z.staff||o.staff).map(z=>[z.t,z.x+z.w/2,z.z+z.d/2]),...Q.L]){const p=new THREE.Vector3(x-Q.w/2,1.2,z-Q.d/2).project(cam),W=t.length*7+14,a=(p.x+1)/2*w-W/2,y=(1-p.y)/2*h-12;if(a<4||a+W>w-4||y<62||y>h-26||put.some(b=>a<b[0]+b[2]&&a+W>b[0]&&Math.abs(y-b[1])<25))continue;put.push([a,y,W]);out.push([t,a,y,'pl'])}
   lab.replaceChildren(...out.map(([t,x,y,k])=>{const s=document.createElement('span');s.textContent=t;s.className=k;s.style.transform=`translate(${x}px,${y}px)`;return s}))}
  function ray(e){const b=cv.getBoundingClientRect(),r=new THREE.Raycaster();r.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);return r}
  function hit(e){const l=[];gym.machines.forEach(m=>{if(o.floor==='all'||m.f===o.floor){const q=objs[m.id];if(q)l.push(q.userData.h)}});const i=ray(e).intersectObjects(l)[0];return i&&i.object.userData.id}
  function ground(e){const p=new THREE.Vector3();return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-(o.floor||0)*5),p)&&p}
- function clampV(){v.p=Math.max(.3,Math.min(1.55,v.p));v.r=Math.max(6,Math.min(38,v.r));v.x=Math.max(-8,Math.min(8,v.x));v.z=Math.max(-7,Math.min(7,v.z))}
+ function clampV(){v.p=Math.max(.3,Math.min(1.55,v.p));v.r=Math.max(6,Math.min(60,v.r));const[w,d]=gym&&gym.floors[0]||[16,14];v.x=Math.max(-w/2,Math.min(w/2,v.x));v.z=Math.max(-d/2,Math.min(d/2,v.z))}
  function bind(){const P=new Map();let mv=0,drag=null,pd=0,pm=null;
   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===1){mv=0;if(o.edit){const id=hit(e);if(id){drag=id;o.sel=id;paint()}}}else{drag=null;mv=99;pd=0}};
   cv.onpointermove=e=>{const a=P.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];mv+=Math.abs(dx)+Math.abs(dy);P.set(e.pointerId,[e.clientX,e.clientY]);
@@ -278,8 +462,9 @@ const GM=(()=>{
   cv.addEventListener('wheel',e=>{e.preventDefault();v.r*=1+Math.sign(e.deltaY)*.08;clampV();draw()},{passive:false});
   cv.onkeydown=e=>{const k={ArrowLeft:['t',-.15],ArrowRight:['t',.15],ArrowUp:['p',.1],ArrowDown:['p',-.1],'+':['r',-1.5],'=':['r',-1.5],'-':['r',1.5]}[e.key];if(k){e.preventDefault();v[k[0]]+=k[1];clampV();draw()}}}
  function pan(dx,dy){const s=v.r*.0016;v.x-=(dx*Math.cos(v.t)+dy*Math.sin(v.t))*s;v.z-=(dy*Math.cos(v.t)-dx*Math.sin(v.t))*s}
- function home(){const f=gym&&gym.floors[o.floor==='all'?0:o.floor||0]||[16,12];v.r=Math.max(9,f[0]*1.62)*(o.floor==='all'?1.3:1);v.x=v.z=0;draw()}
- const api={init,build,paint,draw,home,o,v,flat(on){v.p=on?1.55:.85;v.t=on?0:-.65;draw()},onpick(){},onmove(){},get ready(){return ready}};return api})();
+ function home(){const f=gym&&gym.floors[o.floor==='all'?0:o.floor||0]||[16,12];v.r=Math.max(9,Math.hypot(f[0],f[1])*1.3)*(o.floor==='all'?1.3:1);v.x=v.z=0;draw()}
+ function focus(m){v.x=m.x;v.z=m.z;v.r=11;draw()}
+ const api={init,focus,build,paint,draw,home,o,v,flat(on){v.p=on?1.55:.85;v.t=on?0:-.65;draw()},onpick(){},onmove(){},get ready(){return ready}};return api})();
 // ---------- helpers ----------
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -289,18 +474,21 @@ const fd=s=>dt(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',mo
 const copy=x=>JSON.parse(JSON.stringify(x));
 // ---------- saved data ----------
 const KEYS=['plan','draft','form','custom','prefs','goals'];
-const blank=()=>({gym:{name:"Excelean",floors:[[12,10]],machines:[]},plan:null,draft:null,form:{goal:'muscle',exp:0,days:[1,3,5],mins:45,bw:70,avoid:[],focus:'',ok:false},care:{log:[],notes:[],checks:{}},custom:{list:[]},prefs:{unit:'kg'},goals:{water:0,protein:0,kcal:0,sleep:0,steps:0,weight:false,habits:[],on:false},days:{},log:{},members:[],reports:[]});
-function preset(k){const p=PRE[k];return{floors:copy(p.fl),machines:p.m.split(' ').filter(Boolean).map((s,i)=>{const[,kind,f,x,z]=s.match(/^([a-z]+)(\d),([-\d.]+),([-\d.]+)$/);return mk(kind,+f,+x,+z,'m'+i)})}}
+const blank=()=>({gym:{name:"Excelean",plan:'',floors:[[12,10]],machines:[]},plan:null,draft:null,form:{goal:'muscle',exp:0,days:[1,3,5],mins:45,bw:70,avoid:[],focus:'',ok:false},care:{log:[],notes:[],checks:{}},custom:{list:[]},prefs:{unit:'kg'},goals:{water:0,protein:0,kcal:0,sleep:0,steps:0,weight:false,habits:[],on:false},days:{},log:{},members:[],reports:[]});
+function preset(k){const p=PRE[k];return{plan:p.plan||'',floors:copy(p.fl),machines:p.list?p.list.map(([a,k,x,z,r,l,bad],i)=>({...mk(k,0,Math.round((x-p.fl[0][0]/2)*100)/100,Math.round((z-p.fl[0][1]/2)*100)/100,'e'+i),r,a,...(l?{label:l}:{}),...(bad?{st:'broken',note:bad}:{})})):p.m.split(' ').filter(Boolean).map((s,i)=>{const[,kind,f,x,z]=s.match(/^([a-z]+)(\d),([-\d.]+),([-\d.]+)$/);return mk(kind,+f,+x,+z,'m'+i)})}}
 function mk(kind,f,x,z,id){const k=K[kind],m={id:id||'m'+uid(),k:kind,f,x,z,r:['db','kb'].includes(kind)&&z>0?2:0,st:'ok',every:k.load==='cardio'||k.load==='body'?1:3};for(const a of['min','max','step','bar'])if(k[a]!=null)m[a]=k[a];return m}
 let S=blank();
 // ---------- training logic ----------
 const LB=2.2046226,lb=()=>S.prefs.unit==='lb',show=kg=>{const x=lb()?kg*LB:kg;return String(Math.round(x*(lb()?1:10))/(lb()?1:10))},toKg=v=>lb()?v/LB:v,U=()=>lb()?'lb':'kg';
 const exs=()=>E.concat(S.custom.list.map(c=>({...c,s:[],av:[],lv:0,f:0,slot:'custom'}))),ex=id=>exs().find(e=>e.id===id)||{id,n:'Removed exercise',k:'none',m:'core',s:[],slot:'',f:0,av:[]};
-const ofKind=(k,all)=>S.gym.machines.filter(m=>m.k===k&&(all||m.st!=='broken'));
+const ofKind=(k,all)=>S.gym.machines.filter(m=>(m.k===k||K[m.k].as===k)&&(all||m.st!=='broken'));
 const avail=(e,all)=>!e.k||(e.k.includes('+')?e.k.split('+').every(k=>ofKind(k,all).length):e.k.split('|').some(k=>ofKind(k,all).length));
 const kindsOf=e=>e.k?e.k.split(/[+|]/):[];
 const machFor=e=>{for(const k of kindsOf(e)){const a=ofKind(k);if(a[0])return a[0]}for(const k of kindsOf(e)){const a=ofKind(k,1);if(a[0])return a[0]}return null};
-const isBody=e=>{const m=machFor(e);return !m||K[m.k].load==='body'||e.slot==='custom'&&!e.k};
+// Pull-ups hang from a rack or cable frame but use no bar or stack.
+const isBody=e=>{const m=machFor(e);return !m||e.id==='pup'||K[m.k].load==='body'||e.slot==='custom'&&!e.k};
+// Assisted machines: the weight logged is help, so less is harder.
+const isHelp=e=>{const m=e.k&&machFor(e);return !!m&&K[m.k].load==='assist'},hard=(e,sets)=>(isHelp(e)?Math.min:Math.max)(...sets.map(x=>x.w)),unitOf=e=>U()+(isHelp(e)?' help':'');
 const pairs=['dbp','idp','dsp','rdl','lr','bc','bss','dca'];
 const sessions=()=>Object.entries(S.log).map(([id,s])=>({id,...s})).sort((a,b)=>b.at-a.at);
 const alts=e=>exs().filter(x=>x.id!==e.id&&avail(x)&&(x.slot===e.slot&&e.slot!=='custom'||x.m===e.m)&&!(S.plan?S.plan.avoid:[]).some(a=>x.av.includes(a))).sort((a,b)=>(b.slot===e.slot)-(a.slot===e.slot));
@@ -321,18 +509,23 @@ function scheme(p,e,w){const main=['squat','hinge','hpush','vpush','hpull','vpul
  let r=g==='strength'?(main?[4,6]:[8,10]):g==='general'?[10,15]:main?[8,12]:[10,15];let s=g==='strength'&&main?4:3;
  if(p){if(p.exp===0&&w===1)s--;if(p.focus===e.m)s++;if((w===7||w===3)&&main&&p.exp)s++;if(de)s=Math.max(2,s-1)}
  if(!e.f&&e.slot!=='custom')r=e.m==='core'?[10,15]:[8,15];return{s,r,de}}
-const roundTo=(kg,m)=>{const st=m&&m.step||2.5,b=m&&(m.min??m.bar)||0;let x=b+Math.round((kg-b)/st)*st;if(m)x=Math.max(b,Math.min(m.max||999,x));return Math.round(x*100)/100};
+// Some stacks have uneven plates: use the real ones where they are known.
+const plates=m=>m&&K[m.k].stack?K[m.k].stack.filter(x=>x<=m.max):null;
+const move=(kg,m,d)=>{const p=plates(m);if(p&&p.length){const n=d>0?p.find(x=>x>kg):[...p].reverse().find(x=>x<kg);return n??(d>0?p[p.length-1]:p[0])}return kg+d*(m&&m.step||2.5)};
+const roundTo=(kg,m)=>{const p=plates(m);if(p&&p.length)return p.reduce((a,x)=>Math.abs(x-kg)<Math.abs(a-kg)?x:a);const st=m&&m.step||2.5,b=m&&(m.min??m.bar)||0;let x=b+Math.round((kg-b)/st)*st;if(m)x=Math.max(b,Math.min(m.max||999,x));return Math.round(x*100)/100};
 const lastOf=id=>{for(const s of sessions()){const i=s.items.find(i=>i.ex===id&&i.sets.some(x=>x.d));if(i)return{at:s.date,sets:i.sets.filter(x=>x.d)}}return null};
-function suggest(e,p,sc){const m=machFor(e),L=lastOf(e.id);let kg=0,why='';
+function suggest(e,p,sc){const m=e.id==='pup'?null:machFor(e),L=lastOf(e.id);let kg=0,why='';
+ if(isHelp(e)){const st=m.step||5;if(L){kg=hard(e,L.sets);const t=L.sets.filter(x=>x.w===kg);if(t.every(x=>x.r>=sc.r[1])){why=kg?'Less help than last time':'No help needed, aim for more reps';kg-=st}else if(t.every(x=>x.r<sc.r[0])){kg+=st;why='A little more help than last time'}else why='Same help as last time, aim for more reps'}else{kg=(p?p.bw:70)*[.5,.4,.25][p?p.exp:0];why='Starting estimate. More weight means more help'}
+  kg=Math.max(0,kg);if(sc.de){kg+=st;why='Lighter week, a little more help'}return{kg:roundTo(Math.max(0,kg),m),why}}
  if(isBody(e)&&!(L&&L.sets.some(x=>x.w)))return{kg:0,why:'Bodyweight'};
- if(L){kg=Math.max(...L.sets.map(x=>x.w));const top=L.sets.filter(x=>x.w===kg);if(top.every(x=>x.r>=sc.r[1])){kg+=m&&m.step||2.5;why='Up from last time'}else if(top.every(x=>x.r<sc.r[0])){kg-=m&&m.step||2.5;why='A little lighter than last time'}else why='Same as last time, aim for more reps'}
+ if(L){kg=Math.max(...L.sets.map(x=>x.w));const top=L.sets.filter(x=>x.w===kg);if(top.every(x=>x.r>=sc.r[1])){kg=move(kg,m,1);why='Up from last time'}else if(top.every(x=>x.r<sc.r[0])){kg=move(kg,m,-1);why='A little lighter than last time'}else why='Same as last time, aim for more reps'}
  else{if(!e.f)return{kg:m?m.min??m.bar??0:0,why:'Pick a light weight to start'};kg=(p?p.bw:70)*e.f*[.75,1,1.25][p?p.exp:0]*(p&&p.goal==='strength'?1.1:1);why='Starting estimate, adjust to feel'}
  if(sc.de){kg*=.9;why='Lighter week'}return{kg:roundTo(kg,m),why}}
 function mkItem(id,p,w){const e=ex(id),sc=scheme(p,e,w),g=suggest(e,p,sc);return{ex:id,lo:sc.r[0],hi:sc.r[1],why:g.why,sets:Array.from({length:sc.s},()=>({w:g.kg,r:sc.r[0],d:false}))}}
 const e1=(w,r)=>w*(1+Math.min(r,12)/30);
 function stats(list){const wk=mon(iso()),by={};list.forEach(s=>{const k=mon(s.date);(by[k]=by[k]||[]).push(s)});const sets={};(by[wk]||[]).forEach(s=>s.items.forEach(i=>{const e=ex(i.ex),n=i.sets.filter(x=>x.d).length;sets[e.m]=(sets[e.m]||0)+n;e.s.forEach(m=>sets[m]=(sets[m]||0)+n/2)}));
  let streak=0,w=wk;if(!by[w])w=addD(w,-7);while(by[w]){streak++;w=addD(w,-7)}
- const pr={};[...list].reverse().forEach(s=>s.items.forEach(i=>i.sets.forEach(x=>{if(!x.d||!x.w)return;const v=e1(x.w,x.r);if(!pr[i.ex]||v>pr[i.ex].v)pr[i.ex]={v,w:x.w,r:x.r,date:s.date}})));
+ const pr={};[...list].reverse().forEach(s=>s.items.forEach(i=>i.sets.forEach(x=>{const hp=isHelp(ex(i.ex));if(!x.d||!x.w&&!hp)return;const v=hp?x.r/100-x.w:e1(x.w,x.r);if(!pr[i.ex]||v>pr[i.ex].v)pr[i.ex]={v,w:x.w,r:x.r,date:s.date}})));
  return{week:(by[wk]||[]).length,streak,sets,pr,weeks:Array.from({length:8},(_,i)=>{const k=addD(wk,-7*(7-i));return[k,(by[k]||[]).length]})}}
 let me=null,role='',mapDoc=false,G={},staff=()=>role==='owner'||role==='staff',tab='map',mus='',find='',sel=null,plW=0,sample=false,gseg='eq',edit=false,rest=0,openS=null,dlg=null;
 const main=$('main'),D=$('#dlg');
@@ -349,7 +542,7 @@ function render(){const y=main.scrollTop,f=document.activeElement&&document.acti
  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  $('#gn').textContent=S.gym.name;$('#gs').textContent=edit?'Drag a machine to move it':S.gym.machines.length+' pieces of equipment';
  const o=GM.o;if(o.floor!=='all'&&o.floor>=S.gym.floors.length)o.floor=0;
- F.innerHTML=(S.gym.floors.length>1?S.gym.floors.map((_,i)=>`<button data-a="fl" data-v="${i}" aria-pressed="${o.floor===i}" aria-label="Floor ${i+1}">${i+1}</button>`).join('')+(edit?'':`<button data-a="fl" data-v="all" aria-pressed="${o.floor==='all'}">All</button>`):'')+`<button data-a="flat" aria-pressed="${GM.v.p>1.5}">Top</button>`;
+ F.innerHTML=(S.gym.floors.length>1?S.gym.floors.map((_,i)=>`<button data-a="fl" data-v="${i}" aria-pressed="${o.floor===i}" aria-label="Floor ${i+1}">${i+1}</button>`).join('')+(edit?'':`<button data-a="fl" data-v="all" aria-pressed="${o.floor==='all'}">All</button>`):'')+`<button data-a="flat" aria-pressed="${GM.v.p>1.5}">Top</button>`+`<button data-a="home">Reset</button>`;
  light()}
 function light(){const o=GM.o;o.edit=edit;o.lit=null;o.sel=sel;
  if(tab==='map'&&mus)o.lit=new Set(S.gym.machines.filter(m=>K[m.k].m.includes(mus)).map(m=>m.id));
@@ -362,13 +555,13 @@ function vMap(){const q=find.toLowerCase(),L=S.gym.machines.filter(m=>(!mus||K[m
  if(!mapDoc)return staff()?`<div class="ban" style="margin-top:0"><h3>Set up your gym floor</h3><p>Pick the closest layout, then match it to your real machines. Members see the map as soon as you do.</p>${btn('pre','Choose a layout','pri')}</div>`:`<h1>The map is on its way</h1><p class="mut" style="margin-top:8px">Your gym has not added its machines yet. Check back soon.</p>`;
  return `<h1>What are you training?</h1><div class="chips" style="margin-top:14px" role="group" aria-label="Body part">${MUS.map(m=>chip('mus',m,cap(m),mus===m)).join('')}</div>
  <label for="find" class="mut">Find a machine<input id="find" type="search" value="${esc(find)}" placeholder="Leg press, cable, treadmill" autocomplete="off"></label>
- <ul style="margin-top:8px">${Object.values(g).map(a=>{const m=a[0];return li('mach',m.id,nm(m)+(a.length>1?' × '+a.length:''),K[m.k].m.map(cap).join(', ')+(S.gym.floors.length>1?' · Floor '+(m.f+1):''),m.st==='broken'?'<span class="tag bad">Out of order</span>':'')}).join('')||`<li class="mut" style="padding:18px 0">${S.gym.machines.length?'Nothing here matches. Try another body part.':'No machines yet.'}</li>`}</ul>`}
-function dMach(id){const m=M(id);if(!m)return'';const k=K[m.k],L=exs().filter(e=>kindsOf(e).includes(m.k));
+ <ul style="margin-top:8px">${Object.values(g).map(a=>{const m=a[0];return li('mach',m.id,nm(m)+(a.length>1?' × '+a.length:''),K[m.k].m.map(cap).join(', ')+(S.gym.floors.length>1?' · Floor '+(m.f+1):''),m.st==='broken'?'<span class="tag bad">Out of order</span>':'')}).join('')||`<li class="mut" style="padding:18px 0">${S.gym.machines.length?'Nothing here matches. Try another body part.':staff()?'No machines yet. Add them under Gym.':'No machines yet.'}</li>`}</ul>`}
+function dMach(id){const m=M(id);if(!m)return'';const k=K[m.k],L=exs().filter(e=>kindsOf(e).some(k=>k===m.k||k===K[m.k].as));
  return`<div class="top"><div><h1>${esc(nm(m))}</h1><p class="mut">${k.m.map(cap).join(', ')}${m.label?' · '+k.n:''}</p></div>${btn('x','Close')}</div>
  ${m.st==='broken'?`<div class="ban"><h3>Out of order</h3><p>${esc(m.note||'No details given.')}</p></div>`:''}
  <h2>How to use it</h2><ol>${k.how.map(h=>`<li>${h}</li>`).join('')}</ol>
- ${m.max?`<p class="mut" style="margin-top:12px">${m.bar?`Bar ${show(m.bar)} ${U()}, up to `:m.min!=null?show(m.min)+' to ':'Up to '}${show(m.max)} ${U()} in steps of ${show(m.step)} ${U()}</p>`:''}
- ${L.length?`<h2>Exercises here</h2><ul>${L.map(e=>{const l=lastOf(e.id);return li(S.draft?'addex':'quick',e.id,e.n,cap(e.m)+(l?` · last ${show(Math.max(...l.sets.map(x=>x.w)))} ${U()}`:''),`<span class="tag">${S.draft?'Add':'Start'}</span>`)}).join('')}</ul>`:''}
+ ${m.max?`<p class="mut" style="margin-top:12px">${m.bar?`Bar ${show(m.bar)} ${U()}, up to `:m.min!=null?show(m.min)+' to ':'Up to '}${show(m.max)} ${U()}${plates(m)?'':` in steps of ${show(m.step)} ${U()}`}</p>`:''}
+ ${L.length?`<h2>Exercises here</h2><ul>${L.map(e=>{const l=lastOf(e.id);return li(S.draft?'addex':'quick',e.id,e.n,cap(e.m)+(l?` · last ${show(hard(e,l.sets))} ${unitOf(e)}`:''),`<span class="tag">${S.draft?'Add':'Start'}</span>`)}).join('')}</ul>`:''}
  <div class="row" style="margin-top:20px">${staff()?(m.st==='broken'?btn('fix','Mark as working','',id):btn('brk','Mark out of order','dan',id))+btn('medit','Edit machine','',id):m.st==='broken'?'':btn('rep','Report a problem','dan',id)}</div>`}
 const dRep=id=>`<div class="top"><h1>Report ${esc(nm(M(id)))}</h1>${btn('x','Close')}</div><div class="stk" style="margin-top:16px"><label for="rn">What is wrong with it?<input id="rn" maxlength="140" placeholder="Cable is fraying"></label>${btn('rsend','Send to staff','pri',id)}</div>`;
 // ---------- train ----------
@@ -378,7 +571,7 @@ function vTrain(){const p=S.plan;if(!p||dlg==='new')return vSetup();
  if(n>=0){const t=p.tpl[n%dn],d=dateOf(p,n),late=gap(d,iso());h+=`<div class="ban"><h3>${esc(t.name)}</h3><p>Week ${cw}, ${late>0?'planned for '+fd(d)+'. Do it now or skip it.':late===0?'today':fd(d)}</p><div class="row">${btn('start','Start workout','pri',n)}${btn('skip','Skip','',n)}${late===0?btn('move','Move to tomorrow','',n):late>0?btn('move0','Move to today','',n):''}</div></div>`}else h+=`<div class="ban"><h3>Program finished</h3><p>${done.size} of ${N(p)} workouts done. Make a new one from your latest weights.</p>${btn('newp','Make the next program','pri')}</div>`;
  h+=`<div class="wk" role="group" aria-label="Week">${[1,2,3,4,5,6,7,8].map(i=>`<button data-a="wk" data-v="${i}" aria-pressed="${i===w}" aria-label="Week ${i}">${i}</button>`).join('')}</div>${w%4===0?'<p class="mut" style="margin-top:10px">Lighter week: fewer sets and about 10% less weight, so you recover.</p>':''}`;
  for(let j=0;j<dn;j++){const i=(w-1)*dn+j,t=p.tpl[j],st=done.has(i)?'<span class="tag ok">Done</span>':p.skip.includes(i)?'<span class="tag">Skipped</span>':`<span class="sm">${fd(dateOf(p,i))}</span>`;
-  h+=`<div class="top" style="margin-top:24px;align-items:center"><h2 style="margin:0">${esc(t.name)}</h2>${st}</div><ul>${t.items.map((it,x)=>{const e=ex(it.ex),sc=scheme(p,e,w),g=suggest(e,p,sc),ok=avail(e);return li('pex',j+','+x,e.n,`${sc.s} × ${sc.r.join('–')}${g.kg?` · ${show(g.kg)} ${U()}${pairs.includes(e.id)?' each':''}`:''}`,ok?'':'<span class="tag bad">Needs a swap</span>')}).join('')}</ul><div class="row" style="margin-top:10px">${btn('padd','Add exercise','',j)}${done.has(i)||p.skip.includes(i)||i===n?'':btn('start','Do this one now','',i)}</div>`}
+  h+=`<div class="top" style="margin-top:24px;align-items:center"><h2 style="margin:0">${esc(t.name)}</h2>${st}</div><ul>${t.items.map((it,x)=>{const e=ex(it.ex),sc=scheme(p,e,w),g=suggest(e,p,sc),ok=avail(e);return li('pex',j+','+x,e.n,`${sc.s} × ${sc.r.join('–')}${g.kg?` · ${show(g.kg)} ${unitOf(e)}${pairs.includes(e.id)?' each':''}`:''}`,ok?'':'<span class="tag bad">Needs a swap</span>')}).join('')}</ul><div class="row" style="margin-top:10px">${btn('padd','Add exercise','',j)}${done.has(i)||p.skip.includes(i)||i===n?'':btn('start','Do this one now','',i)}</div>`}
  return h+`<h2>Outside the program</h2>${btn('free','Start an empty workout')}`}
 function vSetup(){if(!mapDoc)return `<h1>Your program starts with the map</h1><p class="mut" style="margin-top:8px">It uses only the machines in the gym, so the floor has to be set up first.</p>`;const f=S.form,sg=(a,l,v)=>`<div><b>${l}</b><div class="chips wrap" style="margin:6px 0 0">${v.map(([x,t])=>chip(a,x,t,Array.isArray(f[a])?f[a].includes(x):f[a]===x)).join('')}</div></div>`;
  return`<h1>Build your 8 weeks</h1><p class="mut" style="margin:8px 0 20px">Uses only the ${S.gym.machines.filter(m=>m.st!=='broken').length} working machines in ${esc(S.gym.name)}.</p><div class="stk">
@@ -397,7 +590,7 @@ function vWork(){const d=S.draft,all=d.items.flatMap(i=>i.sets),n=all.filter(s=>
  return`<div class="wtop">${body(load(d.items),6)}<div><h1>${esc(d.name)}</h1><p class="mut">${n} of ${all.length} sets done</p></div>${btn('fin','Finish','pri')}</div>`+d.items.map((it,i)=>{const e=ex(it.ex),m=machFor(e),k=m&&K[m.k],bar=k&&['bar','plates'].includes(k.load);const top=Math.max(0,...it.sets.map(s=>s.w)),b=m&&m.bar||0;
  return`<section class="ex"><h3>${esc(e.n)}</h3><p class="mut">${it.lo}–${it.hi} reps${it.why?' · '+esc(it.why):''}${pairs.includes(e.id)?' · weight is per dumbbell':''}</p>${bar&&top>=b?`<p class="sm" id="side${i}">${side(top,b)}</p>`:''}
  ${m&&m.st==='broken'?'<p class="dan">This machine is out of order. Swap it below.</p>':''}
- <div class="sets sm" aria-hidden="true"><span></span><span>${isBody(e)?'Added '+U():U()}</span><span>Reps</span><span></span></div>
+ <div class="sets sm" aria-hidden="true"><span></span><span>${isHelp(e)?'Help '+U():isBody(e)?'Added '+U():U()}</span><span>Reps</span><span></span></div>
  ${it.sets.map((s,j)=>`<div class="sets"><b>${j+1}</b><div class="st"><button data-a="step" data-v="${i},${j},-1" aria-label="Less weight">−</button><input id="w${i}_${j}" data-c="w" data-v="${i},${j}" type="number" inputmode="decimal" min="0" step="any" value="${show(s.w)}" aria-label="Weight, set ${j+1}"><button data-a="step" data-v="${i},${j},1" aria-label="More weight">+</button></div><input id="r${i}_${j}" data-c="r" data-v="${i},${j}" type="number" inputmode="numeric" min="0" value="${s.r}" aria-label="Reps, set ${j+1}"><button class="tick" id="t${i}_${j}" data-a="tick" data-v="${i},${j}" aria-pressed="${s.d}" aria-label="Set ${j+1} done">✓</button></div>`).join('')}
  <div class="row">${btn('swap','Swap','',i)}${btn('sadd','Add set','',i)}${btn('srem','Remove set','',i)}${m?`<button class="btn hidewide" data-a="where" data-v="${m.id}">Show on map</button>`:''}${btn('erem','Remove','dan',i)}</div></section>`}).join('')+
  `<div class="row" style="margin-top:18px">${btn('dadd',d.items.length?'Add exercise':'Add your first exercise',d.items.length?'':'pri')}${btn('drop','Discard workout','dan')}</div>`}
@@ -448,9 +641,9 @@ function vToday(){const d=dayAt(),now=d===iso(),r=rec(d),did=doneOn(d),n=now?due
  return`<div class="dayn"><button class="btn" id="dp-" data-a="dgo" data-v="-1" aria-label="Previous day">‹</button><b>${fd(d)}</b><button class="btn" id="dn-" data-a="dgo" data-v="1" aria-label="Next day" ${now?'disabled':''}>›</button></div>
  <div class="top" style="align-items:center"><div><h1>${esc(t)}</h1><p class="mut" id="drun">${now&&g.on?(run?run+(run===1?' day':' days')+' in a row at 60 or more':'Reach 60 to start a daily streak'):did.map(s=>esc(s.name)).join(', ')}</p></div>${g.on&&sc!=null?ring(sc):''}</div>
  <div style="margin:14px 0 4px">${body(o,6,1)}</div><p class="mut" style="text-align:center;margin-bottom:14px">${Object.keys(o).length?'Brighter means more sets. ':'Tick a set and its muscles light up. '}Tap a muscle to find its machines.</p>${act}
- <div class="top" style="margin-top:26px;align-items:center"><h2 style="margin:0">Daily log</h2>${g.on?btn('goal','Edit goals'):''}</div>
+ <div class="top" style="margin-top:26px;align-items:center"><h2 style="margin:0">Daily log</h2>${g.on?btn('dgoal','Edit goals'):''}</div>
  ${g.on?tracked().map(([k,l,u,st])=>`<div class="log"><span><b>${l}</b><small id="ls-${k}">${logSub(k,u,r)}</small></span><div class="st"><button id="lm-${k}" data-a="dstep" data-v="${k},-1" aria-label="Less ${l}">−</button><input id="li-${k}" data-c="dv" data-v="${k}" type="number" inputmode="decimal" min="0" step="any" value="${k==='bw'?r.bw?show(r.bw):'':r[k]||''}" placeholder="${k==='bw'?'–':0}" aria-label="${l}"><button id="lp-${k}" data-a="dstep" data-v="${k},1" aria-label="More ${l}">+</button></div>${k==='bw'?'':`<i><u id="lb-${k}" style="width:${logPct(k,r)}%"></u></i>`}</div>`).join('')+
- (g.habits.length?`<h2>Habits</h2>${g.habits.map((h,i)=>`<label class="ck" for="hb${i}"><input type="checkbox" id="hb${i}" data-c="hab" data-v="${i}" ${(r.hab||[]).includes(h)?'checked':''}>${esc(h)}</label>`).join('')}`:'')+`<div style="margin-top:14px">${btn('easy',r.easy?'Back to full targets':'Rough day? Halve the targets','big')}</div>`:`<div class="ban"><h3>Track more than your lifts</h3><p>Choose what you want to follow: water, protein, calories, sleep, steps, body weight or your own habits. Only you can see it.</p>${btn('goal','Choose my goals','pri')}</div>`}
+ (g.habits.length?`<h2>Habits</h2>${g.habits.map((h,i)=>`<label class="ck" for="hb${i}"><input type="checkbox" id="hb${i}" data-c="hab" data-v="${i}" ${(r.hab||[]).includes(h)?'checked':''}>${esc(h)}</label>`).join('')}`:'')+`<div style="margin-top:14px">${btn('easy',r.easy?'Back to full targets':'Rough day? Halve the targets','big')}</div>`:`<div class="ban"><h3>Track more than your lifts</h3><p>Choose what you want to follow: water, protein, calories, sleep, steps, body weight or your own habits. Only you can see it.</p>${btn('dgoal','Choose my goals','pri')}</div>`}
  <h2>${y}</h2><div class="strip" data-a="dyr" id="strip" role="img" aria-label="Daily scores for ${y}">${Array.from({length:N0},(_,i)=>{const k=iso(new Date(y,0,1+i)),v=rec(k).sc||0;return`<i class="${k===d?'cur':v?'on':''}" style="height:${Math.max(8,k===d?Math.max(30,v):v)}%"></i>`}).join('')}</div><div class="mons" aria-hidden="true">${[...'JFMAMJJASOND'].map(m=>`<span>${m}</span>`).join('')}</div>`}
 function dayFresh(k){const d=dayAt(),r=rec(d),l=LOGS.find(x=>x[0]===k);$('#ls-'+k).textContent=logSub(k,l[2],r);const b=$('#lb-'+k),n=score(d);if(b)b.style.width=logPct(k,r)+'%';if($('#ring')&&n!=null)$('#ring').outerHTML=ring(n)}
 const dGoal=()=>{const g=S.goals,f=(k,l,m=1,h='')=>`<label for="g-${k}">${l}<input id="g-${k}" type="number" inputmode="decimal" min="${m}" step="any" value="${g[k]||''}" placeholder="Off">${h}</label>`;return`<div class="top"><h1>Daily goals</h1>${btn('x','Close')}</div><p class="mut" style="margin:8px 0 16px">Leave a box empty to turn it off.</p><div class="stk"><div class="two">${f('water','Water (glasses)')}${f('protein','Protein (g)')}${f('kcal','Calories',1200)}${f('sleep','Sleep (hours)')}${f('steps','Steps')}</div><label class="ck" for="g-weight"><input type="checkbox" id="g-weight" ${g.weight?'checked':''}>Log my body weight</label><label for="g-hab">Habits, one per line<textarea id="g-hab" rows="4" maxlength="400" placeholder="Stretch 10 minutes">${esc(g.habits.join('\n'))}</textarea></label>${btn('gsv','Save goals','pri big')}</div>`};
@@ -462,8 +655,8 @@ function vProg(){const list=sample?sampleLog():sessions(),h=`<div class="top"><h
  return h+(sample?'<p class="mut">Sample data, not yours. Nothing here is saved.</p>':'')+`<div class="kpi"><div><b>${s.week}${plan?'/'+plan:''}</b><span>workouts this week</span></div><div><b>${s.streak}</b><span>${s.streak===1?'week':'weeks'} in a row</span></div><div><b>${list.length}</b><span>workouts in total</span></div></div>
  <h2>Workouts per week</h2><div class="cols">${s.weeks.map(([k,n],i)=>`<div><span>${n}</span><i style="height:${n/mx*76}px"></i><span>${i===7?'Now':dt(k).toLocaleDateString(undefined,{day:'numeric',month:'numeric'})}</span></div>`).join('')}</div>
  <h2>Sets per muscle this week</h2><p class="mut">The line marks ${lo} sets, a sensible weekly minimum for most people. Helper muscles count as half.</p><div style="margin:14px 0">${body(s.sets,hi,1)}</div>${MUS.slice(0,10).map(m=>{const n=s.sets[m]||0;return`<div class="bar"><span>${cap(m)}</span><i><u style="width:${Math.min(100,n/(hi*1.25)*100)}%"></u><s style="left:${lo/(hi*1.25)*100}%"></s></i><span>${Math.round(n*2)/2}</span></div>`}).join('')}
- <h2>Personal bests</h2><ul>${Object.entries(s.pr).sort((a,b)=>b[1].date.localeCompare(a[1].date)).slice(0,12).map(([id,p])=>`<li class="it top" style="padding:11px 0;align-items:center"><span><b>${esc(ex(id).n)}</b><small>${fd(p.date)}</small></span><span class="tag ok">${show(p.w)} ${U()} × ${p.r}</span></li>`).join('')||'<li class="mut">Log a set with weight to see one here.</li>'}</ul>
- <h2>History</h2><ul>${list.slice(0,60).map(x=>{const n=x.items.reduce((a,i)=>a+i.sets.filter(q=>q.d).length,0);return li('sess',x.id,x.name,fd(x.date)+' · '+n+' sets')+(openS===x.id?`<li style="padding:10px 0 16px" class="sm">${x.items.map(i=>`<div style="margin:4px 0"><b>${esc(ex(i.ex).n)}</b> ${i.sets.filter(q=>q.d).map(q=>(q.w?show(q.w)+' '+U()+' × ':'')+q.r).join(', ')}</div>`).join('')}${sample?'':btn('sdel','Delete this workout','dan',x.id)}</li>`:'')}).join('')}</ul>`}
+ <h2>Personal bests</h2><ul>${Object.entries(s.pr).sort((a,b)=>b[1].date.localeCompare(a[1].date)).slice(0,12).map(([id,p])=>`<li class="it top" style="padding:11px 0;align-items:center"><span><b>${esc(ex(id).n)}</b><small>${fd(p.date)}</small></span><span class="tag ok">${show(p.w)} ${unitOf(ex(id))} × ${p.r}</span></li>`).join('')||'<li class="mut">Log a set with weight to see one here.</li>'}</ul>
+ <h2>History</h2><ul>${list.slice(0,60).map(x=>{const n=x.items.reduce((a,i)=>a+i.sets.filter(q=>q.d).length,0);return li('sess',x.id,x.name,fd(x.date)+' · '+n+' sets')+(openS===x.id?`<li style="padding:10px 0 16px" class="sm">${x.items.map(i=>`<div style="margin:4px 0"><b>${esc(ex(i.ex).n)}</b> ${i.sets.filter(q=>q.d).map(q=>(q.w?show(q.w)+' '+unitOf(ex(i.ex))+' × ':'')+q.r).join(', ')}</div>`).join('')}${sample?'':btn('sdel','Delete this workout','dan',x.id)}</li>`:'')}).join('')}</ul>`}
 // ---------- gym ----------
 const lastClean=id=>S.care.log.find(l=>l.m===id),due=()=>S.gym.machines.filter(m=>{const l=lastClean(m.id);return m.every&&(!l||gap(l.d,iso())>=m.every)});
 const CHK={open:['Lights and music on','Walk the floor and look for damage','Restock wipes and towels','Check toilets and showers'],close:['Re-rack weights','Turn off cardio machines','Take out the bins','Lock up and set the alarm']};
@@ -484,9 +677,9 @@ function dEdit(id){const m=M(id);if(!m)return'';const num=(k,l)=>m[k]==null?'':`
  <div class="two">${num('min','Lightest')}${num('bar','Bar or sled')}${m.max?num('max','Heaviest')+num('step','Step'):''}${S.gym.floors.length>1?`<label for="ef">Floor<select id="ef">${S.gym.floors.map((_,i)=>opt(i,i+1,m.f)).join('')}</select></label>`:''}${1?`<label for="ee">Clean every (days)<input id="ee" type="number" inputmode="numeric" min="0" value="${m.every}"></label>`:''}</div>
  <label class="ck" for="eb"><input type="checkbox" id="eb" ${m.st==='broken'?'checked':''}>Out of order</label><label for="en">What is wrong with it<input id="en" maxlength="140" value="${esc(m.note||'')}"></label>
  <div class="row">${btn('msave','Save','pri',id)}${btn('mdel','Remove from gym','dan',id)}</div></div>`}
-const dAdd=()=>`<div class="top"><h1>Add a machine</h1>${btn('x','Close')}</div>${S.gym.floors.length>1?`<label for="af" style="margin-top:14px">Floor<select id="af">${S.gym.floors.map((_,i)=>opt(i,i+1,GM.o.floor)).join('')}</select></label>`:''}<ul style="margin-top:8px">${Object.entries(K).map(([k,v])=>{const n=ofKind(k,1).length;return li('addm',k,v.n,v.m.map(cap).join(', '),`<span class="tag">${n?'Have '+n+', add':'Add'}</span>`)}).join('')}</ul>`;
-const dPre=()=>`<div class="top"><h1>Set up your gym</h1>${btn('x','Close')}</div><p class="mut" style="margin-top:8px">Pick the closest one, then add or remove machines.${mapDoc?' This replaces your current floor.':''}</p><ul style="margin-top:10px">${Object.entries(PRE).map(([k,p])=>li('usepre',k,p.n,p.s.replace('#',p.m.split(' ').length),'<span class="tag">Use this</span>')).join('')}</ul>`;
-const dSet=()=>{const g=S.gym,f=g.floors[0];return`<div class="top"><h1>Gym settings</h1>${btn('x','Close')}</div><div class="stk" style="margin-top:16px"><label for="sn">Gym name<input id="sn" maxlength="40" value="${esc(g.name)}"></label><div class="two"><label for="sw">Floor width (m)<input id="sw" type="number" inputmode="decimal" min="4" max="30" value="${f[0]}"></label><label for="sd">Floor depth (m)<input id="sd" type="number" inputmode="decimal" min="4" max="24" value="${f[1]}"></label><label for="sf">Floors<select id="sf">${[1,2,3].map(i=>opt(i,i,g.floors.length)).join('')}</select></label></div>
+const dAdd=()=>`<div class="top"><h1>Add a machine</h1>${btn('x','Close')}</div>${S.gym.floors.length>1?`<label for="af" style="margin-top:14px">Floor<select id="af">${S.gym.floors.map((_,i)=>opt(i,i+1,GM.o.floor)).join('')}</select></label>`:''}<ul style="margin-top:8px">${Object.entries(K).map(([k,v])=>{const n=S.gym.machines.filter(m=>m.k===k).length;return li('addm',k,v.n,v.m.map(cap).join(', '),`<span class="tag">${n?'Have '+n+', add':'Add'}</span>`)}).join('')}</ul>`;
+const dPre=()=>`<div class="top"><h1>Set up your gym</h1>${btn('x','Close')}</div><p class="mut" style="margin-top:8px">Pick the closest one, then add or remove machines.${mapDoc?' This replaces your current floor.':''}</p><ul style="margin-top:10px">${Object.entries(PRE).sort((a,b)=>!!b[1].plan-!!a[1].plan).map(([k,p])=>li('usepre',k,p.n,p.s.replace('#',p.m.split(' ').length),'<span class="tag">Use this</span>')).join('')}</ul>`;
+const dSet=()=>{const g=S.gym,f=g.floors[0];return`<div class="top"><h1>Gym settings</h1>${btn('x','Close')}</div><div class="stk" style="margin-top:16px"><label for="sn">Gym name<input id="sn" maxlength="40" value="${esc(g.name)}"></label><div class="two" ${g.plan?"hidden":""}><label for="sw">Floor width (m)<input id="sw" type="number" inputmode="decimal" min="4" max="30" value="${f[0]}"></label><label for="sd">Floor depth (m)<input id="sd" type="number" inputmode="decimal" min="4" max="24" value="${f[1]}"></label><label for="sf">Floors<select id="sf">${[1,2,3].map(i=>opt(i,i,g.floors.length)).join('')}</select></label></div>
  <label class="ck" for="sa"><input type="checkbox" id="sa" ${G.approve?'checked':''}>Approve new members before they get in</label>${btn('ssave','Save','pri')}</div>`};
 const dDel=()=>`<div class="top"><h1>Delete your account</h1>${btn('x','Close')}</div><p style="margin:10px 0 16px">This erases your program, workouts, daily log and sign-in for good. It cannot be undone.</p><div class="stk"><label for="dp">Your password<input id="dp" type="password" autocomplete="current-password"></label>${btn('delgo','Delete everything','dan')}</div>`;
 function vMe(){return`<h1>${esc(myName())}</h1><p class="mut">${esc(auth.currentUser.email)}${role==='owner'?' · Owner':role==='staff'?' · Staff':''}</p><div class="stk" style="margin-top:20px"><div><b>Weights in</b><div class="chips wrap" style="margin:6px 0 0">${chip('unit','kg','Kilos',!lb())}${chip('unit','lb','Pounds',lb())}</div></div>
@@ -498,7 +691,7 @@ function open(d){document.body.append($('#toast'));dlg=d;D.innerHTML={mach:()=>d
 function shut(){document.body.append($('#toast'));dlg=null;if(D.open)D.close()}
 D.addEventListener('close',()=>{if(dlg!=='new')dlg=null;if(tab==='map'&&sel){sel=null;render()}});D.addEventListener('click',e=>{if(e.target===D)shut()});
 const ask=(t,p,y,fn)=>open({k:'ask',t,p,y,fn});
-function freeSpot(kind,f){const k=K[kind],[w,d]=S.gym.floors[f],o=S.gym.machines.filter(m=>m.f===f).map(m=>{const q=K[m.k],t=(m.r||0)%2;return[m.x,m.z,t?q.d:q.w,t?q.w:q.d]});for(const pad of[.4,.1])for(let z=-d/2+k.d/2+.2;z<=d/2-k.d/2-.1;z+=.3)for(let x=-w/2+k.w/2+.2;x<=w/2-k.w/2-.1;x+=.3)if(!o.some(a=>Math.abs(a[0]-x)<(a[2]+k.w)/2+pad&&Math.abs(a[1]-z)<(a[3]+k.d)/2+pad))return[Math.round(x*10)/10,Math.round(z*10)/10];return null}
+function freeSpot(kind,f){const k=K[kind],[w,d]=S.gym.floors[f],o=S.gym.machines.filter(m=>m.f===f).map(m=>{const q=K[m.k],t=(m.r||0)%2;return[m.x,m.z,t?q.d:q.w,t?q.w:q.d]});for(const pad of[.4,.1])for(let z=-d/2+k.d/2+.2;z<=d/2-k.d/2-.1;z+=.3)for(let x=-w/2+k.w/2+.2;x<=w/2-k.w/2-.1;x+=.3)if(!o.concat(f===0&&PLANS[S.gym.plan]?[...PLANS[S.gym.plan].R.map(([a,b,c,e])=>[a+c/2-w/2,b+e/2-d/2,c,e]),...PLANS[S.gym.plan].Z.map(q=>[q.x+q.w/2-w/2,q.z+q.d/2-d/2,q.w,q.d]),...PLANS[S.gym.plan].C.map(([a,b])=>[a-w/2,b-d/2,.4,.4]),[3-w/2,0,6,.2]]:[]).some(a=>Math.abs(a[0]-x)<(a[2]+k.w)/2+pad&&Math.abs(a[1]-z)<(a[3]+k.d)/2+pad))return[Math.round(x*10)/10,Math.round(z*10)/10];return null}
 function begin(name,items,i){if(S.draft)return toast('Finish or discard your current workout first');const p=S.plan,w=i==null?0:Math.floor(i/p.days.length)+1;S.draft={name,i:i??null,plan:i==null?null:p.id,at:Date.now(),items:items.map(id=>mkItem(id,p,w)),w};save('draft');shut();sel=null;go('train');main.scrollTop=0}
 function chosen(id){const d=dlg;if(d.mode==='swap'){if(d.where==='draft'){S.draft.items[d.v]=mkItem(id,S.plan,S.draft.w);save('draft')}else{const[j,x]=d.v;S.plan.tpl[j].items[x]={ex:id};save('plan')}}else if(d.where==='draft'){S.draft.items.push(mkItem(id,S.plan,S.draft.w));save('draft')}else{S.plan.tpl[d.v].items.push({ex:id});save('plan')}shut();render()}
 let tick;function runRest(){clearInterval(tick);const R=$('#rest'),f=()=>{const s=Math.round((rest-Date.now())/1000);if(s<=0){if(rest)toast('Rest over, next set');rest=0;R.hidden=true;clearInterval(tick);return}R.hidden=false;R.querySelector('b').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};f();if(rest)tick=setInterval(f,500)}
@@ -511,10 +704,11 @@ const A={
  dl(){const b=new Blob([JSON.stringify({name:myName(),email:auth.currentUser.email,plan:S.plan,custom:S.custom,setup:S.form,workouts:sessions(),goals:S.goals,daily:S.days},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-gym-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
  out(){flush();leave();signOut(auth)},del(){open({k:'del'})},delgo:removeMe,
  tab:v=>go(v),x:shut,yes(){const f=dlg.fn;shut();f()},
+ home(){GM.flat(edit);GM.home();render()},
  fl(v){GM.o.floor=v==='all'?v:+v;GM.home();render()},flat(){GM.flat(GM.v.p<1.5);render()},
  mus(v){mus=mus===v?'':v;const L=S.gym.machines.filter(m=>K[m.k].m.includes(mus));if(mus&&L.length&&GM.o.floor!=='all'&&!L.some(m=>m.f===GM.o.floor))GM.o.floor=L[0].f;render()},
  mach(v){sel=v;const m=M(v);if(GM.o.floor!=='all')GM.o.floor=m.f;render();open({k:'mach',v})},
- where(v){sel=v;GM.o.floor=M(v).f;document.body.classList.add('onmap');render();main.scrollTo(0,0);toast(nm(M(v))+' is lit on the map')},
+ where(v){sel=v;GM.o.floor=M(v).f;document.body.classList.add('onmap');render();GM.focus(M(v));main.scrollTo(0,0);toast(nm(M(v))+' is lit on the map')},
  pre(){open({k:'pre'})},
  usepre(v){const f=()=>{const n=S.gym.name;S.gym={name:n,...preset(v)};GM.o.floor=0;sel=null;saveGym(true);mapDoc=true;GM.build(S.gym);GM.home();shut();go('gym');toast(PRE[v].n+' loaded. Now match it to yours.')};mapDoc?ask('Replace your floor?','Machines you added or moved will be lost, for members too. Workouts stay.','Replace it',f):f()},
  brk(v){open({k:'edit',v});$('#eb').checked=true;$('#en').focus()},fix(v){const m=M(v);m.st='ok';m.note='';saveGym();shut();render();toast(nm(m)+' is back in use')},
@@ -524,7 +718,7 @@ const A={
  add(){open({k:'add'})},addm(v){const a=$('#af'),f=a?+a.value:0,s=freeSpot(v,f);if(!s)return toast('No free space on this floor. Make it bigger in Settings.');const m=mk(v,f,s[0],s[1]);S.gym.machines.push(m);GM.o.floor=f;saveGym();rebuild();const y=D.scrollTop;open({k:'add'});if($('#af'))$('#af').value=f;D.scrollTop=y;toast(K[v].n+' added')},
  arr(){edit=!edit;sel=null;if(edit&&GM.o.floor==='all')GM.o.floor=0;GM.flat(edit);if(edit)document.body.classList.add('onmap');else document.body.classList.remove('onmap');render()},esel(v){sel=v;GM.o.floor=M(v).f;main.scrollTop=0;render()},
  rot(){const m=M(sel);m.r=((m.r||0)+1)%4;saveGym();rebuild()},nudge(v){const m=M(sel),[x,z]=v.split(',').map(Number),[w,d]=S.gym.floors[m.f];m.x=Math.round(Math.max(-w/2+.4,Math.min(w/2-.4,m.x+x*.2))*10)/10;m.z=Math.round(Math.max(-d/2+.4,Math.min(d/2-.4,m.z+z*.2))*10)/10;saveGym();rebuild()},
- gset(){open({k:'set'})},ssave(){const w=Math.max(4,Math.min(30,parseFloat($('#sw').value)||12)),d=Math.max(4,Math.min(24,parseFloat($('#sd').value)||10)),n=+$('#sf').value;if(S.gym.machines.some(m=>m.f>=n))return toast('Move or remove the machines on the upper floor first');S.gym.name=$('#sn').value.trim()||'My gym';S.gym.floors=Array.from({length:n},()=>[w,d]);S.gym.machines.forEach(m=>{m.x=Math.max(-w/2+.4,Math.min(w/2-.4,m.x));m.z=Math.max(-d/2+.4,Math.min(d/2-.4,m.z))});saveGym();up(gymRef(),{name:S.gym.name,approve:$('#sa').checked});shut();rebuild();GM.home();toast('Saved')},
+ gset(){open({k:'set'})},ssave(){if(S.gym.plan){S.gym.name=$('#sn').value.trim()||'Excelean';up(gymRef(),{name:S.gym.name,approve:$('#sa').checked});shut();render();return toast('Saved')}const w=Math.max(4,Math.min(30,parseFloat($('#sw').value)||12)),d=Math.max(4,Math.min(24,parseFloat($('#sd').value)||10)),n=+$('#sf').value;if(S.gym.machines.some(m=>m.f>=n))return toast('Move or remove the machines on the upper floor first');S.gym.name=$('#sn').value.trim()||'My gym';S.gym.floors=Array.from({length:n},()=>[w,d]);S.gym.machines.forEach(m=>{m.x=Math.max(-w/2+.4,Math.min(w/2-.4,m.x));m.z=Math.max(-d/2+.4,Math.min(d/2-.4,m.z))});saveGym();up(gymRef(),{name:S.gym.name,approve:$('#sa').checked});shut();rebuild();GM.home();toast('Saved')},
  gseg(v){gseg=v;edit=false;GM.o.floor=S.gym.floors.length>1&&v==='clean'?'all':0;GM.flat(false);GM.home();render()},
  clean(v){const m=M(v);put(doc(gcol('care')),{type:'clean',m:v,n:nm(m),d:iso(),t:clock(),by:myName(),at:Date.now()})},
  note(){const x=$('#note').value.trim();if(!x)return toast('Write a note first');put(doc(gcol('care')),{type:'note',x,d:iso(),t:clock()+' by '+myName(),at:Date.now()});$('#note').value=''},ndel(v){rm(doc(gcol('care'),v))},
@@ -535,13 +729,13 @@ const A={
  pex(v){const[j,x]=v.split(',').map(Number),id=S.plan.tpl[j].items[x].ex;open({k:'pick',mode:'swap',where:'plan',v:[j,x],ex:id});D.querySelector('.top').insertAdjacentHTML('afterend',`<div class="row" style="margin-top:14px">${btn('prem','Remove from program','dan')}</div>`)},prem(){const[j,x]=dlg.v;S.plan.tpl[j].items.splice(x,1);save('plan');shut();render()},
  padd(v){open({k:'pick',mode:'add',where:'plan',v:+v})},dadd(){open({k:'pick',mode:'add',where:'draft'})},swap(v){open({k:'pick',mode:'swap',where:'draft',v:+v,ex:S.draft.items[v].ex})},pick:chosen,
  mkex(){const n=$('#cn').value.trim();if(!n)return toast('Give it a name');const c={id:'u'+uid(),n,m:$('#cm').value,k:$('#ck').value};S.custom.list.push(c);save('custom');chosen(c.id)},
- step(v){const[i,j,s]=v.split(',').map(Number),it=S.draft.items[i],m=machFor(ex(it.ex)),old=it.sets[j].w,st=lb()?5/LB:m&&m.step||2.5,nw=Math.max(0,Math.round((old+s*st)*100)/100);for(let q=j;q<it.sets.length;q++)if(!it.sets[q].d&&(q===j||it.sets[q].w===old))it.sets[q].w=nw;if(it.sets[j].d)it.sets[j].w=nw;sync(i)},
+ step(v){const[i,j,s]=v.split(',').map(Number),it=S.draft.items[i],m=machFor(ex(it.ex)),old=it.sets[j].w,st=lb()?5/LB:m&&m.step||2.5,nw=plates(m)?move(old,m,s):Math.max(0,Math.round((old+s*st)*100)/100);for(let q=j;q<it.sets.length;q++)if(!it.sets[q].d&&(q===j||it.sets[q].w===old))it.sets[q].w=nw;if(it.sets[j].d)it.sets[j].w=nw;sync(i)},
  tick(v){const[i,j]=v.split(',').map(Number),s=S.draft.items[i].sets[j];s.d=!s.d;save('draft');const e=ex(S.draft.items[i].ex);flash=s.d?[e.m,...e.s]:[];if(s.d){rest=Date.now()+(S.plan&&S.plan.goal==='strength'?150:90)*1000;runRest()}render();flash=[]},
  rplus(){rest+=30000;runRest()},rstop(){rest=0;runRest()},
  sadd(v){const s=S.draft.items[v].sets,l=s[s.length-1];s.push({w:l?l.w:0,r:l?l.r:10,d:false});save('draft');render()},srem(v){const s=S.draft.items[v].sets;if(s.length>1)s.pop();save('draft');render()},erem(v){S.draft.items.splice(v,1);save('draft');render()},
  drop(){ask('Discard this workout?','The sets you ticked will not be saved.','Discard',()=>{S.draft=null;save('draft');rest=0;runRest();render()})},
  fin(){const d=S.draft,n=d.items.reduce((a,i)=>a+i.sets.filter(s=>s.d).length,0);if(!n)return toast('Tick at least one set first');const total=d.items.reduce((a,i)=>a+i.sets.length,0),f=()=>{const old=stats(sessions()).pr,items=d.items.map(i=>({ex:i.ex,sets:i.sets.filter(s=>s.d)})).filter(i=>i.sets.length),id='s_'+uid();S.log[id]={date:iso(),at:Date.now(),name:d.name,i:d.i,plan:d.plan,items};const now=stats(sessions()).pr,pb=items.filter(i=>old[i.ex]&&now[i.ex]&&now[i.ex].v>old[i.ex].v).length;S.draft=null;save(id);save('draft');dayEd(iso());rest=0;runRest();plW=0;sample=false;go('progress');toast(pb?`Saved, with ${pb} new personal ${pb>1?'bests':'best'}`:'Workout saved')};n<total?ask('Finish now?',`${n} of ${total} sets are ticked. Only those are saved.`,'Finish',f):f()},
- mgo(v){go('map');mus='';A.mus(v)},goal(){open({k:'goal'})},
+ mgo(v){go('map');mus='';A.mus(v)},dgoal(){open({k:'goal'})},
  gsv(){const g={...S.goals,on:true,weight:$('#g-weight').checked,habits:[...new Set($('#g-hab').value.split('\n').map(x=>x.trim()).filter(Boolean))].slice(0,12)};for(const k of['water','protein','kcal','sleep','steps'])g[k]=Math.max(0,parseFloat($('#g-'+k).value)||0);if(g.kcal&&g.kcal<1200)return toast('For a goal under 1,200 calories, speak to a doctor or dietitian first');S.goals=g;g.on=tracked().length>0||g.habits.length>0;save('goals');dayEd(iso());shut();render();toast('Goals saved')},
  dgo(v){const d=addD(dayAt(),+v);dayV=d>=iso()?null:d;render()},dyr(){},easy(){dayEd(dayAt(),r=>{r.easy=!r.easy});render()},
  dstep(v){const[k,n]=v.split(','),st=LOGS.find(l=>l[0]===k)[3],d=dayAt();if(k==='bw'){const last=rec(d).bw||Object.keys(S.days).sort().reverse().flatMap(m=>Object.keys(S.days[m]).sort().reverse().map(x=>S.days[m][x].bw)).find(Boolean)||S.plan&&S.plan.bw;if(!last)return toast('Type your weight first');dayEd(d,r=>{r.bw=r.bw?Math.max(1,toKg(Math.round(((lb()?r.bw*LB:r.bw)+n*(lb()?1:st))*10)/10)):last})}else dayEd(d,r=>{r[k]=Math.max(0,Math.round(((r[k]||0)+n*st)*10)/10)});render()},
@@ -571,7 +765,7 @@ function save(id,later){clearTimeout(wait[id]);wait[id]=setTimeout(()=>send(id),
 const flush=()=>Object.keys(wait).forEach(send);addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 let srv={m:{},f:''};
 function saveGym(whole){const now=Object.fromEntries(S.gym.machines.map(m=>[m.id,copy(m)])),fl=S.gym.floors.map(([w,d])=>({w,d}));
- if(whole||!mapDoc)put(mapRef(),{floors:fl,machines:now});
+ if(whole||!mapDoc)put(mapRef(),{plan:S.gym.plan||'',floors:fl,machines:now});
  else{const u={};for(const id in now)if(JSON.stringify(now[id])!==JSON.stringify(srv.m[id]))u['machines.'+id]=now[id];for(const id in srv.m)if(!now[id])u['machines.'+id]=deleteField();if(JSON.stringify(fl)!==srv.f)u.floors=fl;if(Object.keys(u).length)up(mapRef(),u)}
  srv={m:copy(now),f:JSON.stringify(fl)}}
 let subs=[],inner=[],leaving=false,joinName='',ready=false;const drop=a=>{a.forEach(f=>f());a.length=0},leave=()=>{leaving=true;drop(inner);drop(subs);for(const k in wait){clearTimeout(wait[k]);delete wait[k]}};
@@ -591,9 +785,9 @@ function login(mode='in',msg=''){panel(`<form id="lf" class="stk">${LOGO}<h1 sty
 Object.assign(A,{lmode:v=>login(v),again:()=>location.reload(),claim(){const n=$('#cg').value.trim()||"Excelean";setDoc(gymRef(),{name:n,owner:me,approve:$('#ca').checked}).catch(e=>{oops(e)})}});
 let stale=false;D.addEventListener('close',()=>{if(stale&&ready&&!edit){stale=false;rebuild()}});
 function soft(){if(!ready)return;if(D.open)stale=true;if(edit||D.open||main.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){GM.build(S.gym);if(tab==='gym'&&gseg!=='shift'&&!D.open&&!edit)render()}else rebuild()}
-function enter(r){if(role===r&&inner.length)return;role=r;drop(inner);ready=false;let gotMap=false,gotMine=false;const go2=()=>{if(ready||!gotMap||!gotMine)return;ready=true;gate.hidden=true;$('nav').innerHTML=NAV.filter(n=>n[0]!=='gym'||staff()).map(([v,t,p])=>`<button data-a="tab" data-v="${v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${t}</button>`).join('');GM.build(S.gym);GM.home();setTab(location.hash.slice(1))};
+function enter(r){if(role===r&&inner.length)return;role=r;GM.o.staff=staff();drop(inner);ready=false;let gotMap=false,gotMine=false;const go2=()=>{if(ready||!gotMap||!gotMine)return;ready=true;gate.hidden=true;$('nav').innerHTML=NAV.filter(n=>n[0]!=='gym'||staff()).map(([v,t,p])=>`<button data-a="tab" data-v="${v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${t}</button>`).join('');GM.build(S.gym);GM.home();setTab(location.hash.slice(1))};
  const on=(q,f)=>inner.push(onSnapshot(q,f,lost));
- on(mapRef(),s=>{mapDoc=s.exists();if(mapDoc){const d=s.data(),L=Object.values(d.machines||{}).filter(m=>K[m.k]).sort((a,b)=>K[a.k].n.localeCompare(K[b.k].n)||a.id.localeCompare(b.id));S.gym.machines=copy(L);S.gym.floors=d.floors.map(f=>[f.w,f.d]);srv={m:copy(d.machines||{}),f:JSON.stringify(d.floors.map(({w,d})=>({w,d})))}}gotMap=true;go2();soft()});
+ on(mapRef(),s=>{mapDoc=s.exists();if(mapDoc){const d=s.data(),L=Object.values(d.machines||{}).filter(m=>K[m.k]).sort((a,b)=>K[a.k].n.localeCompare(K[b.k].n)||a.id.localeCompare(b.id));S.gym.machines=copy(L);S.gym.floors=d.floors.map(f=>[f.w,f.d]);S.gym.plan=PLANS[d.plan]?d.plan:'';srv={m:copy(d.machines||{}),f:JSON.stringify(d.floors.map(({w,d})=>({w,d})))}}gotMap=true;go2();soft()});
  on(mine(),s=>{let ch=!gotMine;const got={};s.docs.forEach(d=>{got[d.id]=1;if(wait[d.id])return;const v=d.data();if(d.id.startsWith('s_')){if(JSON.stringify(S.log[d.id])!==JSON.stringify(v)){S.log[d.id]=v;ch=true}}else if(d.id.startsWith('d_')){if(canon(S.days[d.id])!==canon(v)){S.days[d.id]=copy(v);ch=true}}else if(KEYS.includes(d.id)&&canon(S[d.id])!==canon(v)){S[d.id]={...(blank()[d.id]||{}),...v};ch=true}});
   for(const k in S.log)if(!got[k]&&!wait[k]){delete S.log[k];ch=true}for(const k of['plan','draft'])if(S[k]&&!got[k]&&!wait[k]){S[k]=null;ch=true}gotMine=true;go2();if(ch)soft()});
  if(staff()){on(gcol('members'),s=>{S.members=s.docs.map(d=>({id:d.id,...d.data()}));soft()});on(gcol('reports'),s=>{S.reports=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);soft()});
