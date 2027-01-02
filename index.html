@@ -628,7 +628,9 @@ function score(d){const r=rec(d),p=[],now=d===iso(),half=r.easy?.5:1;
  if(doneOn(d).length)p.push([40,1]);else if(now&&S.draft){const a=S.draft.items.flatMap(i=>i.sets);p.push([40,a.length?a.filter(s=>s.d).length/(a.length*half):0])}else if(now?dueNow()>=0:r.pl)p.push([40,0]);
  LOGS.forEach(([k,,,,w])=>{if(w&&S.goals[k]>0)p.push([w,(r[k]||0)/goalOf(k,r)])});const h=S.goals.habits;if(h.length)p.push([10,h.filter(x=>(r.hab||[]).includes(x)).length/(h.length*half)]);
  const t=p.reduce((a,x)=>a+x[0],0);return t?Math.floor(p.reduce((a,[w,v])=>a+w*Math.min(1,v),0)/t*100+1e-6):null}
-function dayEd(d,fn){const id=dMon(d),m=S.days[id]=S.days[id]||{},r=m[d.slice(8)]=m[d.slice(8)]||{};if(fn)fn(r);if(d===iso())r.pl=dueNow()>=0||doneOn(d).length>0||!!S.draft;r.sc=score(d);save(id,1)}
+// Only the boxes that changed are sent, so a phone and a computer never undo each other's log.
+const dirty={},overDay=(a,b)=>{for(const d in b)a[d]={...a[d],...b[d]};return a};
+function dayEd(d,fn){const id=dMon(d),k=d.slice(8),m=S.days[id]=S.days[id]||{},r=m[k]=m[k]||{},was=copy(r);if(fn)fn(r);if(d===iso())r.pl=dueNow()>=0||doneOn(d).length>0||!!S.draft;r.sc=score(d);const w=dirty[id]=dirty[id]||{},c=w[k]=w[k]||{};for(const x in r)if(canon(r[x])!==canon(was[x]))c[x]=copy(r[x]);save(id,1)}
 const dayRun=()=>{const t=iso(),v=d=>d===t?score(d):rec(d).sc;let d=t,n=0;if(!(v(d)>=60))d=addD(d,-1);while(v(d)>=60){n++;d=addD(d,-1)}return n};
 const ring=n=>`<svg class="ring" id="ring" viewBox="0 0 120 120" role="img" aria-label="Score ${n} of 100"><circle cx="60" cy="60" r="52" fill="none" stroke="#333337" stroke-width="10"/>${n?`<circle cx="60" cy="60" r="52" fill="none" stroke="#ffd60a" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="${n} 100" transform="rotate(-90 60 60)"/>`:''}<text x="60" y="73" text-anchor="middle">${n}</text></svg>`;
 const f0=n=>(+n).toLocaleString('en',{maximumFractionDigits:1});
@@ -760,15 +762,15 @@ const gymRef=()=>doc(db,'gyms',GID),gcol=c=>collection(db,'gyms',GID,c),mapRef=(
 const oops=e=>{console.warn(e);toast(e.code==='permission-denied'?'You do not have access to do that.':'Could not save. Check your connection.')};
 // Writes are kept on the phone when offline and sent when signal returns.
 const put=(r,v,merge)=>setDoc(r,copy(v),{merge:!!merge}).catch(oops),up=(r,v)=>updateDoc(r,v).catch(oops),rm=r=>deleteDoc(r).catch(oops);
-const wait={};function send(id){clearTimeout(wait[id]);delete wait[id];const day=id.startsWith('d_'),v=id.startsWith('s_')?S.log[id]:day?S.days[id]:S[id];v?put(doc(mine(),id),v,day):rm(doc(mine(),id))}
+const wait={};function send(id){clearTimeout(wait[id]);delete wait[id];const day=id.startsWith('d_'),v=id.startsWith('s_')?S.log[id]:day?dirty[id]||{}:S[id];if(day)delete dirty[id];v?put(doc(mine(),id),v,day):rm(doc(mine(),id))}
 function save(id,later){clearTimeout(wait[id]);wait[id]=setTimeout(()=>send(id),later?900:0)}
-const flush=()=>Object.keys(wait).forEach(send);addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+const flush=()=>Object.keys(wait).forEach(send);addEventListener('pagehide',flush);let seen=iso();document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(seen!==iso()){seen=iso();if(ready&&tab==='today')render()}});
 let srv={m:{},f:''};
 function saveGym(whole){const now=Object.fromEntries(S.gym.machines.map(m=>[m.id,copy(m)])),fl=S.gym.floors.map(([w,d])=>({w,d}));
  if(whole||!mapDoc)put(mapRef(),{plan:S.gym.plan||'',floors:fl,machines:now});
  else{const u={};for(const id in now)if(JSON.stringify(now[id])!==JSON.stringify(srv.m[id]))u['machines.'+id]=now[id];for(const id in srv.m)if(!now[id])u['machines.'+id]=deleteField();if(JSON.stringify(fl)!==srv.f)u.floors=fl;if(Object.keys(u).length)up(mapRef(),u)}
  srv={m:copy(now),f:JSON.stringify(fl)}}
-let subs=[],inner=[],leaving=false,joinName='',ready=false;const drop=a=>{a.forEach(f=>f());a.length=0},leave=()=>{leaving=true;drop(inner);drop(subs);for(const k in wait){clearTimeout(wait[k]);delete wait[k]}};
+let subs=[],inner=[],leaving=false,joinName='',ready=false;const drop=a=>{a.forEach(f=>f());a.length=0},leave=()=>{leaving=true;drop(inner);drop(subs);for(const k in wait){clearTimeout(wait[k]);delete wait[k]}for(const k in dirty)delete dirty[k]};
 const lost=e=>{console.warn(e);if(!leaving&&!ready)panel('<div class="logo">Excelean <span>Fit</span></div><p>Could not reach the gym. Check your connection, then try again.</p>'+btn('again','Try again','pri')+btn('out','Sign out'))};
 function panel(h){gate.innerHTML='<div>'+h+'</div>';gate.hidden=false}
 const LOGO='<div class="logo">Excelean <span>Fit</span></div>';
@@ -788,7 +790,7 @@ function soft(){if(!ready)return;if(D.open)stale=true;if(edit||D.open||main.cont
 function enter(r){if(role===r&&inner.length)return;role=r;GM.o.staff=staff();drop(inner);ready=false;let gotMap=false,gotMine=false;const go2=()=>{if(ready||!gotMap||!gotMine)return;ready=true;gate.hidden=true;$('nav').innerHTML=NAV.filter(n=>n[0]!=='gym'||staff()).map(([v,t,p])=>`<button data-a="tab" data-v="${v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${t}</button>`).join('');GM.build(S.gym);GM.home();setTab(location.hash.slice(1))};
  const on=(q,f)=>inner.push(onSnapshot(q,f,lost));
  on(mapRef(),s=>{mapDoc=s.exists();if(mapDoc){const d=s.data(),L=Object.values(d.machines||{}).filter(m=>K[m.k]).sort((a,b)=>K[a.k].n.localeCompare(K[b.k].n)||a.id.localeCompare(b.id));S.gym.machines=copy(L);S.gym.floors=d.floors.map(f=>[f.w,f.d]);S.gym.plan=PLANS[d.plan]?d.plan:'';srv={m:copy(d.machines||{}),f:JSON.stringify(d.floors.map(({w,d})=>({w,d})))}}gotMap=true;go2();soft()});
- on(mine(),s=>{let ch=!gotMine;const got={};s.docs.forEach(d=>{got[d.id]=1;if(wait[d.id])return;const v=d.data();if(d.id.startsWith('s_')){if(JSON.stringify(S.log[d.id])!==JSON.stringify(v)){S.log[d.id]=v;ch=true}}else if(d.id.startsWith('d_')){if(canon(S.days[d.id])!==canon(v)){S.days[d.id]=copy(v);ch=true}}else if(KEYS.includes(d.id)&&canon(S[d.id])!==canon(v)){S[d.id]={...(blank()[d.id]||{}),...v};ch=true}});
+ on(mine(),s=>{let ch=!gotMine;const got={};s.docs.forEach(d=>{got[d.id]=1;const day=d.id.startsWith('d_');if(wait[d.id]&&!day)return;const v=day?overDay(copy(d.data()),dirty[d.id]):d.data();if(d.id.startsWith('s_')){if(JSON.stringify(S.log[d.id])!==JSON.stringify(v)){S.log[d.id]=v;ch=true}}else if(day){if(canon(S.days[d.id])!==canon(v)){S.days[d.id]=copy(v);ch=true}}else if(KEYS.includes(d.id)&&canon(S[d.id])!==canon(v)){S[d.id]={...(blank()[d.id]||{}),...v};ch=true}});
   for(const k in S.log)if(!got[k]&&!wait[k]){delete S.log[k];ch=true}for(const k of['plan','draft'])if(S[k]&&!got[k]&&!wait[k]){S[k]=null;ch=true}gotMine=true;go2();if(ch)soft()});
  if(staff()){on(gcol('members'),s=>{S.members=s.docs.map(d=>({id:d.id,...d.data()}));soft()});on(gcol('reports'),s=>{S.reports=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);soft()});
   on(query(gcol('care'),orderBy('at','desc'),limit(400)),s=>{const L=s.docs.map(d=>({id:d.id,...d.data()}));S.care.log=L.filter(x=>x.type==='clean');S.care.notes=L.filter(x=>x.type==='note').slice(0,100);soft()});
